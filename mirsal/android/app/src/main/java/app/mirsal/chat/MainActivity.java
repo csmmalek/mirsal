@@ -509,6 +509,9 @@ public class MainActivity extends Activity {
             @Override public void failure(String e){runOnUiThread(()->showNotice("تعذر تحميل الأجهزة: "+e));}
         });
     }
+    private void blockUser(String targetId) {
+        try{JSONObject row=new JSONObject();row.put("blocker_id",userId);row.put("blocked_id",targetId);api.post("/rest/v1/user_blocks",row,new SupabaseClient.Callback(){@Override public void success(JSONObject r){runOnUiThread(()->toast("تم حظر المستخدم"));}@Override public void failure(String e){runOnUiThread(()->toast("تعذر حظر المستخدم: "+e));}});}catch(Exception e){toast(e.getMessage());}
+    }
     private void showBlocked() {
         list.removeAllViews();TextView title=label("الأشخاص المحظورون",22,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
         api.get("/rest/v1/user_blocks?select=blocked_id,profiles!user_blocks_blocked_id_fkey(display_name,uid)&blocker_id=eq."+userId,new SupabaseClient.Callback(){
@@ -900,9 +903,10 @@ public class MainActivity extends Activity {
     private void showConversationInfo(String id,String title) {
         api.get("/rest/v1/conversation_members?select=user_id,role,profiles(display_name,uid)&conversation_id=eq."+id,new SupabaseClient.Callback(){
             @Override public void success(JSONObject r){runOnUiThread(()->{
-                StringBuilder details=new StringBuilder(title).append("\n\nالأعضاء:");
-                JSONArray rows=r.optJSONArray("items");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null)continue;JSONObject p=row.optJSONObject("profiles");details.append("\n• ").append(p==null?"مستخدم":p.optString("display_name","مستخدم")).append("  #").append(p==null?"":p.optString("uid","")).append(" · ").append(row.optString("role","member"));}
-                new AlertDialog.Builder(MainActivity.this).setTitle("معلومات المحادثة").setMessage(details.toString()).setPositiveButton("إغلاق",null).show();
+                StringBuilder details=new StringBuilder(title).append("\n\nالأعضاء:");String otherId="";
+                JSONArray rows=r.optJSONArray("items");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null)continue;JSONObject p=row.optJSONObject("profiles");details.append("\n• ").append(p==null?"مستخدم":p.optString("display_name","مستخدم")).append("  #").append(p==null?"":p.optString("uid","")).append(" · ").append(row.optString("role","member"));if(!userId.equals(row.optString("user_id")))otherId=row.optString("user_id");}
+                final String targetUser=otherId;AlertDialog.Builder dialog=new AlertDialog.Builder(MainActivity.this).setTitle("معلومات المحادثة").setMessage(details.toString()).setPositiveButton("إغلاق",null);
+                if(!targetUser.isEmpty())dialog.setNegativeButton("حظر المستخدم",(d,w)->blockUser(targetUser));dialog.show();
             });}
             @Override public void failure(String e){runOnUiThread(()->toast("تعذر تحميل معلومات المحادثة: "+e));}
         });
