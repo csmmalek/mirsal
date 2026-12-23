@@ -66,7 +66,7 @@ public final class SupabaseClient {
         c.setRequestMethod(method); c.setConnectTimeout(15000); c.setReadTimeout(20000);
         c.setRequestProperty("apikey",KEY); c.setRequestProperty("Accept","application/json");
         c.setRequestProperty("Content-Type","application/json");
-        if("POST".equals(method)||"PATCH".equals(method)) c.setRequestProperty("Prefer","return=representation");
+        if("POST".equals(method)||"PATCH".equals(method)) c.setRequestProperty("Prefer",path.contains("on_conflict")?"resolution=merge-duplicates,return=representation":"return=representation");
         if(access!=null && !access.isEmpty()) c.setRequestProperty("Authorization","Bearer "+access);
         if(body!=null) {
             c.setDoOutput(true);
