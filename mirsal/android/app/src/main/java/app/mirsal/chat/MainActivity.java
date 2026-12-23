@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
     private SecretKey wrapKey;
     private JSONObject currentProfile=new JSONObject();
     private String currentMail="",activeConversationTitle="",replyPrefix="";
+    private String selectedStatusBg="#5D14DB";
     private EditText composer;
     private final ArrayList<JSONObject> selectedGroupMembers=new ArrayList<>();
 
@@ -673,7 +674,9 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode!=4102||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+        if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+        if(requestCode==4103){publishStatusImage(data.getData());return;}
+        if(requestCode!=4102)return;
         if(activeConversationKey==null||activeConversationId.isEmpty()){toast("افتح المحادثة أولاً");return;}
         Uri uri=data.getData();
         new Thread(()->{
@@ -731,57 +734,81 @@ public class MainActivity extends Activity {
         });
     }
     private void showStatuses() {
-        list.removeAllViews();list.addView(label("الحالات",20,Color.WHITE));
-        EditText text=new EditText(this);text.setHint("اكتب حالة جديدة");list.addView(text);
-        Button publish=makeButton();publish.setText("نشر الحالة");publish.setAllCaps(false);list.addView(publish);
-        Button privacy=makeButton();privacy.setAllCaps(false);
-        privacy.setText(statusPrivacy.equals("contacts")?"الخصوصية: جهات الاتصال":"الخصوصية: لا أحد");
-        list.addView(privacy);
-        privacy.setOnClickListener(v->{
-            statusPrivacy=statusPrivacy.equals("contacts")?"nobody":"contacts";
-            try {
-                JSONObject p=new JSONObject();p.put("status_privacy",statusPrivacy);
-                api.patch("/rest/v1/profiles?id=eq."+userId,p,new SupabaseClient.Callback(){
-                    @Override public void success(JSONObject r){runOnUiThread(()->privacy.setText(statusPrivacy.equals("contacts")?"الخصوصية: جهات الاتصال":"الخصوصية: لا أحد"));}
-                    @Override public void failure(String e){runOnUiThread(()->toast(e));}
-                });
-            }catch(Exception e){toast(e.getMessage());}
-        });
+        list.removeAllViews();TextView title=label("الحالات",23,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
+        settingNote("شارك تحديثاً نصياً أو صورة تختفي تلقائياً بعد 24 ساعة.");
+        EditText text=inputForList("اكتب ما يدور في بالك...","");
+        LinearLayout colors=new LinearLayout(this);list.addView(colors,new LinearLayout.LayoutParams(-1,48));
+        String[] palette={"#5D14DB","#0F766E","#BE185D","#0369A1","#B45309","#334155"};
+        for(String color:palette){TextView dot=label("●",25,android.graphics.Color.parseColor(color));dot.setGravity(Gravity.CENTER);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,48,1);colors.addView(dot,p);dot.setOnClickListener(v->{selectedStatusBg=color;toast("تم اختيار لون الحالة");});}
+        LinearLayout publishRow=new LinearLayout(this);list.addView(publishRow,new LinearLayout.LayoutParams(-1,48));
+        Button publish=makeButton();publish.setText("نشر نص");styleButton(publish,true);publishRow.addView(publish,new LinearLayout.LayoutParams(0,48,1));
+        Button image=makeButton();image.setText("نشر صورة");publishRow.addView(image,new LinearLayout.LayoutParams(0,48,1));
         publish.setOnClickListener(v->{
             String value=text.getText().toString().trim();if(value.isEmpty()){toast("اكتب نص الحالة أولاً");return;}
-            try {
-                JSONObject row=new JSONObject();row.put("user_id",userId);row.put("type","text");row.put("text",value);
-                api.post("/rest/v1/statuses",row,new SupabaseClient.Callback(){
-                    @Override public void success(JSONObject r){runOnUiThread(()->{toast("تم نشر الحالة لمدة 24 ساعة.");text.setText("");loadStatuses();});}
-                    @Override public void failure(String e){runOnUiThread(()->toast("تعذر نشر الحالة: "+e));}
+            try{JSONObject row=new JSONObject();row.put("user_id",userId);row.put("type","text");row.put("text",value);row.put("bg",selectedStatusBg);
+                publish.setEnabled(false);api.post("/rest/v1/statuses",row,new SupabaseClient.Callback(){
+                    @Override public void success(JSONObject r){runOnUiThread(()->{publish.setEnabled(true);text.setText("");toast("تم نشر الحالة لمدة 24 ساعة");showStatuses();});}
+                    @Override public void failure(String e){runOnUiThread(()->{publish.setEnabled(true);toast("تعذر نشر الحالة: "+e);});}
                 });
             }catch(Exception e){toast(e.getMessage());}
         });
+        image.setOnClickListener(v->{Intent pick=new Intent(Intent.ACTION_GET_CONTENT);pick.setType("image/*");startActivityForResult(Intent.createChooser(pick,"اختر صورة للحالة"),4103);});
+        settingHeading("خصوصية الحالة");
+        Button privacy=makeButton();privacy.setText("contacts".equals(statusPrivacy)?"تظهر لجهات الاتصال":"مخفية عن الجميع");list.addView(privacy,new LinearLayout.LayoutParams(-1,46));
+        privacy.setOnClickListener(v->{String next="contacts".equals(statusPrivacy)?"nobody":"contacts";try{JSONObject p=new JSONObject();p.put("status_privacy",next);api.patch("/rest/v1/profiles?id=eq."+userId,p,new SupabaseClient.Callback(){@Override public void success(JSONObject r){runOnUiThread(()->{statusPrivacy=next;showStatuses();});}@Override public void failure(String e){runOnUiThread(()->toast(e));}});}catch(Exception e){toast(e.getMessage());}});
+        settingHeading("الحالات الحديثة");
         loadStatuses();
     }
+    private void publishStatusImage(Uri uri) {
+        new Thread(()->{
+            try{
+                String mime=getContentResolver().getType(uri);if(mime==null||!mime.startsWith("image/"))throw new Exception("الملف ليس صورة");
+                java.io.InputStream in=getContentResolver().openInputStream(uri);if(in==null)throw new Exception("تعذرت قراءة الصورة");
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] buffer=new byte[8192];int n;
+                while((n=in.read(buffer))!=-1){out.write(buffer,0,n);if(out.size()>8*1024*1024)throw new Exception("حجم الصورة أكبر من 8 MB");}in.close();
+                String objectPath="statuses/"+userId+"/"+java.util.UUID.randomUUID().toString();
+                api.upload(objectPath,out.toByteArray(),mime,new SupabaseClient.Callback(){
+                    @Override public void success(JSONObject upload){try{JSONObject row=new JSONObject();row.put("user_id",userId);row.put("type","image");row.put("text","");row.put("bg",selectedStatusBg);row.put("image_path",objectPath);api.post("/rest/v1/statuses",row,new SupabaseClient.Callback(){@Override public void success(JSONObject saved){runOnUiThread(()->{toast("تم نشر الصورة لمدة 24 ساعة");showStatuses();});}@Override public void failure(String e){runOnUiThread(()->toast("تعذر حفظ الحالة: "+e));}});}catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}}
+                    @Override public void failure(String e){runOnUiThread(()->toast("تعذر رفع الصورة: "+e));}
+                });
+            }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}
+        }).start();
+    }
+    private void openStatus(JSONObject status) {
+        String id=status.optString("id");boolean mine=userId.equals(status.optString("user_id"));
+        if("image".equals(status.optString("type"))&&!status.optString("image_path").isEmpty()){
+            api.download(status.optString("image_path"),new SupabaseClient.BytesCallback(){
+                @Override public void success(byte[] bytes){runOnUiThread(()->{android.widget.ImageView image=new android.widget.ImageView(MainActivity.this);image.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));image.setAdjustViewBounds(true);new AlertDialog.Builder(MainActivity.this).setView(image).setPositiveButton("إغلاق",null).setNegativeButton(mine?"حذف الحالة":"إبلاغ",(d,w)->{if(mine)deleteStatus(id);else toast("يمكنك الإبلاغ عن محتوى غير مناسب من خلال الدعم الفني");}).show();});}
+                @Override public void failure(String e){runOnUiThread(()->toast("تعذر عرض صورة الحالة: "+e));}
+            });
+        }else{
+            TextView body=label(status.optString("text"),20,MirsalTheme.text);body.setGravity(Gravity.CENTER);body.setPadding(24,50,24,50);
+            try{body.setBackgroundColor(android.graphics.Color.parseColor(status.optString("bg","#5D14DB")));}catch(Exception ignored){}
+            AlertDialog.Builder dialog=new AlertDialog.Builder(this).setView(body).setPositiveButton("إغلاق",null);
+            if(mine)dialog.setNegativeButton("حذف الحالة",(d,w)->deleteStatus(id));
+            dialog.show();
+        }
+        if(!mine)try{JSONObject view=new JSONObject();view.put("status_id",id);view.put("viewer_id",userId);api.post("/rest/v1/status_views",view,new SupabaseClient.Callback(){@Override public void success(JSONObject r){}@Override public void failure(String ignored){}});}catch(Exception ignored){}
+    }
+    private void deleteStatus(String id) {
+        new AlertDialog.Builder(this).setTitle("حذف الحالة").setMessage("هل تريد حذف هذه الحالة؟").setNegativeButton("إلغاء",null).setPositiveButton("حذف",(d,w)->api.delete("/rest/v1/statuses?id=eq."+id+"&user_id=eq."+userId,new SupabaseClient.Callback(){@Override public void success(JSONObject r){runOnUiThread(()->showStatuses());}@Override public void failure(String e){runOnUiThread(()->toast(e));}})).show();
+    }
     private void loadStatuses() {
-        api.get("/rest/v1/statuses?select=id,user_id,type,text,bg,created_at,expires_at,profiles(display_name,uid)&order=created_at.desc&limit=100",new SupabaseClient.Callback(){
+        api.get("/rest/v1/statuses?select=id,user_id,type,text,bg,image_path,created_at,expires_at,profiles(display_name,uid)&order=created_at.desc&limit=100",new SupabaseClient.Callback(){
             @Override public void success(JSONObject result){runOnUiThread(()->{
-                list.addView(label("آخر الحالات",17,Color.WHITE));
                 JSONArray rows=result.optJSONArray("items");
-                if(rows==null||rows.length()==0){list.addView(label("لا توجد حالات متاحة حالياً.",14,0xFF9DB5C1));return;}
+                if(rows==null||rows.length()==0){list.addView(label("لا توجد حالات متاحة حالياً.",14,MirsalTheme.muted));return;}
                 for(int i=0;i<rows.length();i++){
-                    JSONObject s=rows.optJSONObject(i);if(s==null)continue;
-                    JSONObject profile=s.optJSONObject("profiles");
-                    String name=profile==null?"مستخدم":profile.optString("display_name");
-                    String statusId=s.optString("id");
-                    TextView item=label(name+"\n"+s.optString("text"),15,Color.WHITE);
-                    item.setPadding(14,12,14,12);item.setBackground(bg(0xFF1D4052));
-                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=8;list.addView(item,p);
-                    item.setOnClickListener(v->{
-                        try {
-                            JSONObject view=new JSONObject();view.put("status_id",statusId);view.put("viewer_id",userId);
-                            api.post("/rest/v1/status_views",view,new SupabaseClient.Callback(){
-                                @Override public void success(JSONObject r){}
-                                @Override public void failure(String ignored){}
-                            });
-                        }catch(Exception ignored){}
-                    });
+                    JSONObject s=rows.optJSONObject(i);if(s==null)continue;JSONObject profile=s.optJSONObject("profiles");
+                    String name=profile==null?"مستخدم":profile.optString("display_name","مستخدم");
+                    LinearLayout card=new LinearLayout(MainActivity.this);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(14,10,14,10);
+                    int color=MirsalTheme.surface;try{if(!s.optString("bg").isEmpty())color=android.graphics.Color.parseColor(s.optString("bg"));}catch(Exception ignored){}
+                    card.setBackground(bg(0xFF1D4052));
+                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,64);p.bottomMargin=8;list.addView(card,p);
+                    TextView marker=label("●",24,color);card.addView(marker,new LinearLayout.LayoutParams(38,-2));
+                    TextView item=label(name+"\n"+("image".equals(s.optString("type"))?"صورة":" "+s.optString("text")),14,MirsalTheme.text);card.addView(item,new LinearLayout.LayoutParams(0,-2,1));
+                    TextView kind=label("image".equals(s.optString("type"))?"صورة":"نص",11,MirsalTheme.muted);card.addView(kind);
+                    card.setOnClickListener(v->openStatus(s));
                 }
             });}
             @Override public void failure(String error){runOnUiThread(()->toast("تعذر تحميل الحالات: "+error));}
