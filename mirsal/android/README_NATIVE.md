@@ -10,6 +10,7 @@ The Android client is a native Java application. It does not use WebView.
 - Native conversation header and information panel; reply shortcut, edit/delete own messages, and report incoming messages.
 - Text and image statuses, 24-hour expiry from the database, status privacy, status viewer, and status deletion.
 - Profile name/bio editing, blocked-user list/unblock, device-session list/revoke, support tickets, in-app notifications, and logout.
+- Admin-only console (verified admin identity enforced in Supabase RLS) for reports, support replies, app settings and audit log.
 - Seven color themes, dark/light/automatic mode, local wallpaper selection, three button styles, three font sizes, and sound preference.
 - Private Supabase Storage bucket for status images with RLS tied to visible status rows.
 
@@ -27,7 +28,7 @@ The workflow produces a debug APK artifact. A successful CI build proves compila
 - Full group administration (roles, member management, group ownership transfer).
 - Audio recording, general file attachments, emoji/reaction picker, full typing/presence and read/delivery receipts.
 - Full status receipt analytics and account deletion flow.
-- Admin/developer dashboard parity.
+- Full admin/developer dashboard parity (announcement/maintenance controls, health checks, diagnostics and remaining moderation tools).
 - Recovery/device transfer hardening, key rotation and forward secrecy.
 - Two-account and physical-device end-to-end testing.
 
