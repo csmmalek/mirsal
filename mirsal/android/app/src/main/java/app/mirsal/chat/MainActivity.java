@@ -842,7 +842,7 @@ public class MainActivity extends Activity {
                                                         String fileMimeType=payload.optString("mime","");TextView file=label((fileMimeType.startsWith("audio/")?"رسالة صوتية · ":"ملف · ")+payload.optString("file_name","مرفق")+"\nاضغط لتنزيل المرفق المشفّر",14,MirsalTheme.text);
                                                         file.setPadding(14,12,14,12);file.setBackground(bg(mine?0xFF176B5E:0xFF1D4052));
                                                         file.setOnLongClickListener(v->{showMessageActions(m,mine,key);return true;});
-                                                        String path=payload.optString("storage_path"),iv=payload.optString("file_iv"),name=payload.optString("file_name","attachment"),mime=payload.optString("mime","application/octet-stream");
+                                                        String path=payload.optString("storage_path"),iv=payload.optString("file_iv"),name=payload.optString("file_name","attachment");
                                                         file.setOnClickListener(v->{if(fileMimeType.startsWith("audio/"))playAudioAttachment(path,iv,name,fileMimeType,key);else downloadFileAttachment(path,iv,name,fileMimeType,key);});
                                                         LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.bottomMargin=8;target.addView(file,fp);
                                                     } else if("image".equals(payload.optString("kind"))) {
