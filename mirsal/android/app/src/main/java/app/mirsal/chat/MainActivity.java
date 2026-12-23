@@ -483,7 +483,7 @@ public class MainActivity extends Activity {
         if(userId.equals(saved))return;
         try{JSONObject body=new JSONObject();body.put("user_id",userId);body.put("device_name","Android · "+android.os.Build.MODEL);body.put("device_type","android");body.put("push_enabled",false);
             api.post("/rest/v1/devices",body,new SupabaseClient.Callback(){
-                @Override public void success(JSONObject r){getSharedPreferences("mirsal_ui",MODE_PRIVATE).edit().putString("device_user",userId).putString("device_id",r.optJSONArray("items")==null?"":r.optJSONArray("items").optJSONObject(0).optString("id")).apply();}
+                @Override public void success(JSONObject r){String deviceId="";JSONArray items=r.optJSONArray("items");if(items!=null&&items.length()>0&&items.optJSONObject(0)!=null)deviceId=items.optJSONObject(0).optString("id","");getSharedPreferences("mirsal_ui",MODE_PRIVATE).edit().putString("device_user",userId).putString("device_id",deviceId).apply();}
                 @Override public void failure(String e){android.util.Log.w("Mirsal","Device registration: "+e);}
             });
         }catch(Exception e){android.util.Log.w("Mirsal","Device registration",e);}
