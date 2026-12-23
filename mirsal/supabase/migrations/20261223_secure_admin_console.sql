@@ -13,17 +13,34 @@ as $$ select private.is_mirsal_admin(); $$;
 revoke all on function public.is_mirsal_admin() from public;
 grant execute on function public.is_mirsal_admin() to authenticated;
 
+drop policy if exists "users create own reports" on public.reports;
+drop policy if exists "users read own reports" on public.reports;
 drop policy if exists "admins manage reports" on public.reports;
-create policy "admins manage reports" on public.reports for all to authenticated using (private.is_mirsal_admin()) with check (private.is_mirsal_admin());
+create policy "users and admins read reports" on public.reports for select to authenticated
+using (reporter_id = (select auth.uid()) or private.is_mirsal_admin());
+create policy "users and admins create reports" on public.reports for insert to authenticated
+with check (reporter_id = (select auth.uid()) or private.is_mirsal_admin());
+create policy "admins update reports" on public.reports for update to authenticated
+using (private.is_mirsal_admin()) with check (private.is_mirsal_admin());
 
+drop policy if exists "users create own support tickets" on public.support_tickets;
+drop policy if exists "users read own support tickets" on public.support_tickets;
 drop policy if exists "admins manage support tickets" on public.support_tickets;
-create policy "admins manage support tickets" on public.support_tickets for all to authenticated using (private.is_mirsal_admin()) with check (private.is_mirsal_admin());
+create policy "users and admins read support tickets" on public.support_tickets for select to authenticated
+using (user_id = (select auth.uid()) or private.is_mirsal_admin());
+create policy "users and admins create support tickets" on public.support_tickets for insert to authenticated
+with check (user_id = (select auth.uid()) or private.is_mirsal_admin());
+create policy "admins update support tickets" on public.support_tickets for update to authenticated
+using (private.is_mirsal_admin()) with check (private.is_mirsal_admin());
 
 drop policy if exists "admins manage app settings" on public.app_settings;
-create policy "admins manage app settings" on public.app_settings for all to authenticated using (private.is_mirsal_admin()) with check (private.is_mirsal_admin());
+create policy "admins manage app settings" on public.app_settings for all to authenticated
+using (private.is_mirsal_admin()) with check (private.is_mirsal_admin());
 
 drop policy if exists "admins read audit log" on public.admin_audit;
-create policy "admins read audit log" on public.admin_audit for select to authenticated using (private.is_mirsal_admin());
+create policy "admins read audit log" on public.admin_audit for select to authenticated
+using (private.is_mirsal_admin());
 
 drop policy if exists "admins insert audit log" on public.admin_audit;
-create policy "admins insert audit log" on public.admin_audit for insert to authenticated with check (private.is_mirsal_admin());
+create policy "admins insert audit log" on public.admin_audit for insert to authenticated
+with check (private.is_mirsal_admin());
