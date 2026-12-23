@@ -142,6 +142,7 @@ public class MainActivity extends Activity {
     private EditText input(String hint,int type) {
         EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setTextSize(16);
         e.setTextColor(MirsalTheme.text);e.setHintTextColor(MirsalTheme.muted);e.setInputType(type);
+        e.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);e.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG_RTL);
         e.setPadding(16,10,16,10);e.setBackground(bg(0xFF1D4052));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,58);p.bottomMargin=14;root.addView(e,p);return e;
     }
@@ -489,6 +490,7 @@ public class MainActivity extends Activity {
     }
     private EditText inputForList(String hint,String value) {
         EditText e=new EditText(this);e.setHint(hint);e.setText(value);e.setTextColor(MirsalTheme.text);e.setHintTextColor(MirsalTheme.muted);
+        e.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);e.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG_RTL);
         e.setPadding(14,10,14,10);e.setBackground(bg(0xFF1D4052));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=10;list.addView(e,p);return e;
     }
