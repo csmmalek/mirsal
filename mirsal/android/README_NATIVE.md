@@ -1,15 +1,34 @@
-# Native Android client
+# Mirsal Native Android
 
-This module is being migrated from the previous WebView wrapper to a native Java application.
+The Android client is a native Java application. It does not use WebView.
 
-Current milestone:
-- Native Arabic authentication screens.
-- Supabase Auth email/password requests over HTTPS.
-- Session stored in private Android SharedPreferences.
-- Supabase publishable key only; no service-role key in the APK.
+## Implemented native screens and flows
 
-Next milestones:
-1. Complete profile creation and device-bound ECDH identity key setup.
-2. Build conversations, members, and encrypted message repository.
-3. Add Supabase Realtime subscriptions and typing/presence.
-4. Add Storage uploads, FCM push notifications, and WebRTC calls.
+- Arabic RTL authentication with Supabase email/password, sign-up metadata (display name and handle), email OTP verification, and password recovery email request.
+- Profile bootstrap, P-256 ECDH identity, password-derived AES-GCM private-key backup, ECDH/HKDF conversation-key wrapping, and AES-GCM message encryption.
+- Conversation list, user search by 5-digit Mirsal ID or handle, direct chats, encrypted group creation with per-member wrapped keys, realtime message refresh, and encrypted image attachments.
+- Native conversation header and information panel; reply shortcut, edit/delete own messages, and report incoming messages.
+- Text and image statuses, 24-hour expiry from the database, status privacy, status viewer, and status deletion.
+- Profile name/bio editing, blocked-user list/unblock, device-session list/revoke, support tickets, in-app notifications, and logout.
+- Seven color themes, dark/light/automatic mode, local wallpaper selection, three button styles, three font sizes, and sound preference.
+- Private Supabase Storage bucket for status images with RLS tied to visible status rows.
+
+## Build
+
+GitHub Actions workflow: `.github/workflows/mirsal-native-ci.yml`
+
+The workflow produces a debug APK artifact. A successful CI build proves compilation only; it does not prove runtime behavior on physical devices.
+
+## Not yet complete / not to be represented as working
+
+- Native WebRTC voice/video calling and TURN relay.
+- FCM push delivery and token registration.
+- Google sign-in and the original admin setup-code flow.
+- Full group administration (roles, member management, group ownership transfer).
+- Audio recording, general file attachments, emoji/reaction picker, full typing/presence and read/delivery receipts.
+- Full status receipt analytics and account deletion flow.
+- Admin/developer dashboard parity.
+- Recovery/device transfer hardening, key rotation and forward secrecy.
+- Two-account and physical-device end-to-end testing.
+
+No service-role key is embedded in the client. Do not merge this branch to production until the remaining gates in `NATIVE_UI_PARITY.md` are passed.
