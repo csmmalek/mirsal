@@ -251,6 +251,7 @@ public class MainActivity extends Activity {
     private void openConversation(String id,String title) {
         if(realtime!=null)realtime.close();
         realtime=new RealtimeClient();
+        try { JSONObject read=new JSONObject();read.put("unread_count",0);api.patch("/rest/v1/conversation_members?conversation_id=eq."+id+"&user_id=eq."+userId,read,new SupabaseClient.Callback(){@Override public void success(JSONObject r){} @Override public void failure(String e){}}); } catch(Exception ignored) {}
         realtime.connect(id,api.token(),userId,new RealtimeClient.Listener(){
             @Override public void onChange(){runOnUiThread(()->{if(currentMessagesView!=null)loadMessages(id,currentMessagesView);});}
             @Override public void onState(String state){}
