@@ -506,7 +506,7 @@ public class MainActivity extends Activity {
     }
     private void showDevices() {
         list.removeAllViews();TextView title=label("الأجهزة المرتبطة",22,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
-        settingNote("إدارة الجلسات المسجلة على حسابك. إشعارات الدفع غير مفعّلة لهذا الجهاز حتى الآن.");
+        settingNote("إدارة سجلات الأجهزة. إزالة سجل جهاز لا تُبطل رمز جلسة Supabase على الجهاز البعيد؛ الإبطال البعيد يحتاج خدمة خادمية آمنة.");
         api.get("/rest/v1/devices?select=id,device_name,device_type,last_active,push_enabled&user_id=eq."+userId+"&order=last_active.desc",new SupabaseClient.Callback(){
             @Override public void success(JSONObject r){runOnUiThread(()->{
                 list.removeAllViews();list.addView(title);JSONArray rows=r.optJSONArray("items");
@@ -518,7 +518,7 @@ public class MainActivity extends Activity {
                     TextView name=label(d.optString("device_name","جهاز Android"),15,MirsalTheme.text);name.setTypeface(null,Typeface.BOLD);card.addView(name);
                     card.addView(label("آخر نشاط: "+d.optString("last_active","غير معروف"),12,MirsalTheme.muted));
                     if(id.equals(current)){card.addView(label("هذا الجهاز",12,MirsalTheme.accentLight));}
-                    else{Button revoke=makeButton();revoke.setText("إنهاء هذه الجلسة");card.addView(revoke,new LinearLayout.LayoutParams(-1,44));revoke.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this).setTitle("إنهاء الجلسة").setMessage("سيتم حذف تسجيل هذا الجهاز.").setNegativeButton("إلغاء",null).setPositiveButton("إنهاء",(x,y)->api.delete("/rest/v1/devices?id=eq."+id+"&user_id=eq."+userId,new SupabaseClient.Callback(){@Override public void success(JSONObject z){runOnUiThread(()->showDevices());}@Override public void failure(String e){runOnUiThread(()->toast(e));}})).show());}
+                    else{Button revoke=makeButton();revoke.setText("إزالة الجهاز من القائمة");card.addView(revoke,new LinearLayout.LayoutParams(-1,44));revoke.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this) .setTitle("إزالة الجهاز").setMessage("سيُحذف سجل الجهاز من القائمة فقط، ولن تُبطل جلسة الدخول على الجهاز البعيد.").setNegativeButton("إلغاء",null).setPositiveButton("إنهاء",(x,y)->api.delete("/rest/v1/devices?id=eq."+id+"&user_id=eq."+userId,new SupabaseClient.Callback(){@Override public void success(JSONObject z){runOnUiThread(()->showDevices());}@Override public void failure(String e){runOnUiThread(()->toast(e));}})).show());}
                 }
                 settingAction("العودة إلى الإعدادات",()->showSettings(currentMail));
             });}
