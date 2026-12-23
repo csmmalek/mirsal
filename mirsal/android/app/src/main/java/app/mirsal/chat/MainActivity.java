@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private String currentMail="",activeConversationTitle="",replyPrefix="";
     private String selectedStatusBg="#5D14DB";
     private EditText composer;
+    private android.widget.ImageView profileAvatarView;
     private boolean isAdmin=false;
     private final ArrayList<JSONObject> selectedGroupMembers=new ArrayList<>();
 
@@ -415,21 +416,50 @@ public class MainActivity extends Activity {
     }
     private void showProfile(String mail) {
         list.removeAllViews();TextView title=label("ملفي الشخصي",23,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
-        TextView uid=label("#"+currentProfile.optString("uid","-----")+"   ·   @"+currentProfile.optString("handle",""),13,MirsalTheme.muted);list.addView(uid);
+        LinearLayout avatarRow=new LinearLayout(this);avatarRow.setGravity(Gravity.CENTER_VERTICAL);avatarRow.setPadding(0,10,0,14);list.addView(avatarRow);
+        profileAvatarView=new android.widget.ImageView(this);profileAvatarView.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable avatarBg=new GradientDrawable();avatarBg.setColor(MirsalTheme.accentDark);avatarBg.setShape(GradientDrawable.OVAL);profileAvatarView.setBackground(avatarBg);profileAvatarView.setImageResource(android.R.drawable.ic_menu_myplaces);profileAvatarView.setClipToOutline(true);
+        avatarRow.addView(profileAvatarView,new LinearLayout.LayoutParams(82,82));
+        LinearLayout avatarActions=new LinearLayout(this);avatarActions.setOrientation(1);avatarActions.setPadding(12,0,0,0);avatarRow.addView(avatarActions,new LinearLayout.LayoutParams(0,-2,1));
+        Button changeAvatar=makeButton();changeAvatar.setText("تغيير الصورة الشخصية");avatarActions.addView(changeAvatar,new LinearLayout.LayoutParams(-1,46));
+        avatarActions.addView(label("PNG / JPG / WEBP · حتى 2 MB",11,MirsalTheme.muted));
+        String avatarPath=currentProfile.optString("avatar_path","");
+        if(!avatarPath.isEmpty())api.downloadAvatar(avatarPath,new SupabaseClient.BytesCallback(){@Override public void success(byte[] data){runOnUiThread(()->{if(profileAvatarView!=null)profileAvatarView.setImageBitmap(BitmapFactory.decodeByteArray(data,0,data.length));});}@Override public void failure(String e){android.util.Log.w("Mirsal","Avatar download: "+e);}});
+        changeAvatar.setOnClickListener(v->{Intent pick=new Intent(Intent.ACTION_GET_CONTENT);pick.setType("image/*");startActivityForResult(Intent.createChooser(pick,"اختر صورة شخصية"),4104);});
+        TextView uid=label("المعرّف الثابت: #"+currentProfile.optString("uid","-----"),13,MirsalTheme.muted);list.addView(uid);
         EditText name=inputForList("الاسم المعروض",currentProfile.optString("display_name",""));
+        EditText handle=inputForList("اسم المستخدم (بدون @)",currentProfile.optString("handle",""));handle.setSingleLine(true);
         EditText bio=inputForList("نبذة عنك",currentProfile.optString("bio",""));bio.setSingleLine(false);bio.setMinLines(3);bio.setGravity(Gravity.TOP|Gravity.RIGHT);
         Button save=makeButton();save.setText("حفظ الملف الشخصي");styleButton(save,true);list.addView(save,new LinearLayout.LayoutParams(-1,50));
         save.setOnClickListener(v->{
-            String n=name.getText().toString().trim(),b=bio.getText().toString().trim();
-            if(n.length()<1||n.length()>40||b.length()>140){toast("الاسم من 1 إلى 40 حرفاً والنبذة حتى 140 حرفاً");return;}
-            try{JSONObject patch=new JSONObject();patch.put("display_name",n);patch.put("bio",b);
+            String n=name.getText().toString().trim(),h=handle.getText().toString().trim().toLowerCase(),description=bio.getText().toString().trim();
+            if(n.length()<1||n.length()>40||description.length()>140||!h.matches("[a-z0-9_]{3,24}")){toast("تحقق من الاسم والنبذة واسم المستخدم (3–24 حرفاً/رقماً/_)");return;}
+            try{JSONObject patch=new JSONObject();patch.put("display_name",n);patch.put("handle",h);patch.put("bio",description);
                 save.setEnabled(false);api.patch("/rest/v1/profiles?id=eq."+userId,patch,new SupabaseClient.Callback(){
-                    @Override public void success(JSONObject r){runOnUiThread(()->{save.setEnabled(true);try{currentProfile.put("display_name",n);currentProfile.put("bio",b);}catch(Exception ignored){}toast("تم حفظ الملف الشخصي");showProfile(mail);});}
-                    @Override public void failure(String e){runOnUiThread(()->{save.setEnabled(true);toast("تعذر الحفظ: "+e);});}
+                    @Override public void success(JSONObject r){runOnUiThread(()->{save.setEnabled(true);try{currentProfile.put("display_name",n);currentProfile.put("handle",h);currentProfile.put("bio",description);}catch(Exception ignored){}toast("تم حفظ الملف الشخصي");showProfile(mail);});}
+                    @Override public void failure(String e){runOnUiThread(()->{save.setEnabled(true);toast("تعذر الحفظ؛ قد يكون اسم المستخدم مستخدماً: "+e);});}
                 });
             }catch(Exception e){toast(e.getMessage());}
         });
         settingAction("العودة إلى الإعدادات",()->showSettings(mail));
+    }
+    private void publishAvatarImage(Uri uri) {
+        new Thread(()->{
+            try{
+                String mime=getContentResolver().getType(uri);if(mime==null||!mime.startsWith("image/"))throw new Exception("الملف ليس صورة");
+                java.io.InputStream in=getContentResolver().openInputStream(uri);if(in==null)throw new Exception("تعذرت قراءة الصورة");
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] buffer=new byte[8192];int n;
+                while((n=in.read(buffer))!=-1){out.write(buffer,0,n);if(out.size()>2*1024*1024)throw new Exception("الصورة أكبر من 2 MB");}in.close();
+                String old=currentProfile.optString("avatar_path",""),path=userId+"/"+java.util.UUID.randomUUID().toString()+".img";
+                api.uploadAvatar(path,out.toByteArray(),mime,new SupabaseClient.Callback(){
+                    @Override public void success(JSONObject saved){try{JSONObject patch=new JSONObject();patch.put("avatar_path",path);api.patch("/rest/v1/profiles?id=eq."+userId,patch,new SupabaseClient.Callback(){
+                        @Override public void success(JSONObject r){if(!old.isEmpty())api.deleteAvatar(old,new SupabaseClient.Callback(){@Override public void success(JSONObject x){}@Override public void failure(String ignored){}});runOnUiThread(()->{try{currentProfile.put("avatar_path",path);}catch(Exception ignored){}showProfile(currentMail);toast("تم تحديث الصورة الشخصية");});}
+                        @Override public void failure(String e){runOnUiThread(()->toast("تعذر حفظ مسار الصورة: "+e));}
+                    });}catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}}
+                    @Override public void failure(String e){runOnUiThread(()->toast("تعذر رفع الصورة: "+e));}
+                });
+            }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}
+        }).start();
     }
     private EditText inputForList(String hint,String value) {
         EditText e=new EditText(this);e.setHint(hint);e.setText(value);e.setTextColor(MirsalTheme.text);e.setHintTextColor(MirsalTheme.muted);
@@ -812,6 +842,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode,resultCode,data);
         if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
         if(requestCode==4103){publishStatusImage(data.getData());return;}
+        if(requestCode==4104){publishAvatarImage(data.getData());return;}
         if(requestCode!=4102)return;
         if(activeConversationKey==null||activeConversationId.isEmpty()){toast("افتح المحادثة أولاً");return;}
         Uri uri=data.getData();
