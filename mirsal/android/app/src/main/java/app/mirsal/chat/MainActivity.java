@@ -2,6 +2,8 @@ package app.mirsal.chat;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.media.MediaRecorder;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.BitmapFactory;
 import android.content.Intent;
@@ -43,6 +45,10 @@ public class MainActivity extends Activity {
     private EditText composer;
     private android.widget.ImageView profileAvatarView;
     private byte[] pendingFileBytes;
+    private MediaRecorder audioRecorder;
+    private java.io.File audioFile;
+    private Button recordButton;
+    private boolean recordingAudio=false;
     private String pendingFileName="attachment",pendingFileMime="application/octet-stream";
     private boolean isAdmin=false;
     private final ArrayList<JSONObject> selectedGroupMembers=new ArrayList<>();
@@ -62,7 +68,8 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(flags);
     }
     @Override protected void onResume(){super.onResume();isForeground=true;}
-    @Override protected void onPause(){isForeground=false;super.onPause();}
+    @Override protected void onPause(){isForeground=false;if(recordingAudio)stopAudioRecording(false);super.onPause();}
+    @Override protected void onDestroy(){releaseAudioRecorder();super.onDestroy();}
 
     private GradientDrawable bg(int color) {
         int resolved=color;
@@ -700,14 +707,44 @@ public class MainActivity extends Activity {
         list.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         composer=inputForList("اكتب رسالة مشفّرة...", "");composer.setSingleLine(true);
         LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.CENTER_VERTICAL);
-        Button attach=makeButton();attach.setText("صورة");
+        Button attach=makeButton();attach.setText("مرفق");
+        recordButton=makeButton();recordButton.setText("صوت");
         Button send=makeButton();send.setText("إرسال");styleButton(send,true);
-        actions.addView(attach,new LinearLayout.LayoutParams(88,48));
+        actions.addView(attach,new LinearLayout.LayoutParams(68,48));
+        actions.addView(recordButton,new LinearLayout.LayoutParams(64,48));
         actions.addView(composer,new LinearLayout.LayoutParams(0,50,1));
-        actions.addView(send,new LinearLayout.LayoutParams(86,48));list.addView(actions);
+        actions.addView(send,new LinearLayout.LayoutParams(76,48));list.addView(actions);
         attach.setOnClickListener(v->showAttachmentChooser());
+        recordButton.setOnClickListener(v->{if(recordingAudio)stopAudioRecording(true);else startAudioRecording();});
         send.setOnClickListener(v->{String value=composer.getText().toString().trim();if(!value.isEmpty()){sendMessage(id,replyPrefix+value);composer.setText("");replyPrefix="";}});
         loadMessages(id,messages);
+    }
+    private void startAudioRecording() {
+        if(android.os.Build.VERSION.SDK_INT>=23&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},4201);return;
+        }
+        try{
+            audioFile=new java.io.File(getCacheDir(),"mirsal-audio-"+System.currentTimeMillis()+".m4a");
+            audioRecorder=new MediaRecorder();audioRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            audioRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);audioRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            audioRecorder.setAudioEncodingBitRate(96000);audioRecorder.setAudioSamplingRate(44100);audioRecorder.setOutputFile(audioFile.getAbsolutePath());
+            audioRecorder.prepare();audioRecorder.start();recordingAudio=true;recordButton.setText("إيقاف");
+            toast("بدأ التسجيل الصوتي");
+        }catch(Exception e){releaseAudioRecorder();toast("تعذر بدء التسجيل: "+e.getMessage());}
+    }
+    private void stopAudioRecording(boolean send) {
+        if(!recordingAudio)return;recordingAudio=false;
+        try{audioRecorder.stop();}catch(Exception e){send=false;toast("التسجيل قصير جداً أو غير صالح");}
+        releaseAudioRecorder();if(recordButton!=null)recordButton.setText("صوت");
+        if(send&&audioFile!=null&&audioFile.exists())publishFileAttachment(Uri.fromFile(audioFile));
+        else if(audioFile!=null)audioFile.delete();
+    }
+    private void releaseAudioRecorder() {
+        if(audioRecorder!=null){try{audioRecorder.reset();}catch(Exception ignored){}try{audioRecorder.release();}catch(Exception ignored){}audioRecorder=null;}
+    }
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if(requestCode==4201){if(grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)startAudioRecording();else toast("يلزم السماح بالميكروفون لتسجيل رسالة صوتية");}
     }
     private void showAttachmentChooser() {
         new AlertDialog.Builder(this).setTitle("إرسال مرفق").setItems(new String[]{"صورة","ملف أو مستند"},(d,w)->{
@@ -731,7 +768,7 @@ public class MainActivity extends Activity {
                 byte[] plain=out.toByteArray();JSONObject encrypted=CryptoManager.encryptBytes(plain,activeConversationKey);
                 byte[] cipher=Base64.decode(encrypted.getString("ciphertext"),Base64.NO_WRAP);
                 String path=activeConversationId+"/"+userId+"/"+java.util.UUID.randomUUID().toString()+".enc";
-                String name=displayName(uri),mime=getContentResolver().getType(uri);if(mime==null)mime="application/octet-stream";final String fileMime=mime;
+                String name=displayName(uri),mime=getContentResolver().getType(uri);if(mime==null&&name.toLowerCase().endsWith(".m4a"))mime="audio/mp4";if(mime==null)mime="application/octet-stream";final String fileMime=mime;
                 api.upload(path,cipher,"application/octet-stream",new SupabaseClient.Callback(){
                     @Override public void success(JSONObject upload){try{
                         JSONObject payload=new JSONObject();payload.put("kind","file");payload.put("storage_path",path);payload.put("file_iv",encrypted.getString("iv"));payload.put("file_name",name);payload.put("mime",fileMime);
