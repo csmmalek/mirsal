@@ -38,6 +38,6 @@ Implemented in this migration branch:
 - Native voice/video calling and TURN configuration.
 - FCM push notifications; requires Firebase project credentials and Supabase Edge Function secrets.
 - Group chat administration, message receipts, edits/deletes, and full attachment types.
-- Status privacy/contacts model and complete status UI.
+- Image statuses and detailed status-viewer UI.
 - Account recovery/device transfer hardening, key rotation, and forward secrecy.
 - Full runtime tests on physical Android devices and multi-user end-to-end tests.
