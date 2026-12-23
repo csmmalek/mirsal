@@ -246,12 +246,63 @@ public class MainActivity extends Activity {
         o.put("wrapped_key",wrapped.getString("ciphertext"));o.put("wrap_iv",wrapped.getString("iv"));o.put("wrapped_by",by);return o;
     }
     private void openConversation(String id,String title) {
-        list.removeAllViews();TextView heading=label(title,20,Color.WHITE);list.addView(heading);
-        list.addView(label("تشفير AES-256-GCM مفعّل للرسائل. واجهة الإرسال قيد الإكمال.",13,0xFF9DB5C1));
-        EditText message=new EditText(this);message.setHint("اكتب رسالة");list.addView(message);
-        Button send=new Button(this);send.setText("إرسال");send.setAllCaps(false);list.addView(send);
-        send.setOnClickListener(v->sendMessage(id,message.getText().toString()));
-        Button back=new Button(this);back.setText("رجوع للمحادثات");back.setAllCaps(false);back.setOnClickListener(v->loadConversations());list.addView(back);
+        list.removeAllViews();list.addView(label(title,20,Color.WHITE));
+        LinearLayout messages=new LinearLayout(this);messages.setOrientation(1);
+        ScrollView scroll=new ScrollView(this);scroll.addView(messages);
+        list.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        EditText input=new EditText(this);input.setHint("اكتب رسالة");list.addView(input);
+        LinearLayout actions=new LinearLayout(this);
+        Button send=new Button(this);send.setText("إرسال");send.setAllCaps(false);
+        Button refresh=new Button(this);refresh.setText("تحديث");refresh.setAllCaps(false);
+        actions.addView(send,new LinearLayout.LayoutParams(0,50,1));
+        actions.addView(refresh,new LinearLayout.LayoutParams(0,50,1));list.addView(actions);
+        Button back=new Button(this);back.setText("رجوع للمحادثات");back.setAllCaps(false);
+        back.setOnClickListener(v->loadConversations());list.addView(back);
+        send.setOnClickListener(v->{String value=input.getText().toString();if(!value.trim().isEmpty()){sendMessage(id,value);input.setText("");}});
+        refresh.setOnClickListener(v->loadMessages(id,messages));
+        loadMessages(id,messages);
+    }
+    private void loadMessages(String conversationId,LinearLayout target) {
+        target.removeAllViews();target.addView(label("جاري تحميل الرسائل...",13,0xFF9DB5C1));
+        api.get("/rest/v1/conversation_members?select=wrapped_key,wrap_iv,wrapped_by&conversation_id=eq."+conversationId+"&user_id=eq."+userId,new SupabaseClient.Callback(){
+            @Override public void success(JSONObject memberRows) {
+                try {
+                    JSONObject member=memberRows.getJSONArray("items").getJSONObject(0);
+                    api.get("/rest/v1/profiles?select=public_key&id=eq."+member.getString("wrapped_by"),new SupabaseClient.Callback(){
+                        @Override public void success(JSONObject profileRows) {
+                            try {
+                                String wrapper=profileRows.getJSONArray("items").getJSONObject(0).getJSONObject("public_key").toString();
+                                byte[] raw=CryptoManager.unwrapConversationKey(member.getString("wrapped_key"),member.getString("wrap_iv"),privateJwk,wrapper);
+                                javax.crypto.SecretKey key=new javax.crypto.spec.SecretKeySpec(raw,"AES");
+                                api.get("/rest/v1/messages?select=id,sender_id,type,ciphertext,iv,created_at&conversation_id=eq."+conversationId+"&order=created_at.asc&limit=100",new SupabaseClient.Callback(){
+                                    @Override public void success(JSONObject messageRows) {
+                                        runOnUiThread(()->{
+                                            target.removeAllViews();JSONArray rows=messageRows.optJSONArray("items");
+                                            if(rows==null||rows.length()==0){target.addView(label("لا توجد رسائل بعد. ابدأ المحادثة.",14,0xFF9DB5C1));return;}
+                                            for(int i=0;i<rows.length();i++){
+                                                JSONObject m=rows.optJSONObject(i);if(m==null)continue;
+                                                try {
+                                                    String json=CryptoManager.decrypt(m.getString("ciphertext"),m.getString("iv"),key);
+                                                    String body=new JSONObject(json).optString("text","[مرفق]");
+                                                    boolean mine=userId.equals(m.optString("sender_id"));
+                                                    TextView bubble=label((mine?"أنت: ":"الطرف الآخر: ")+body,15,Color.WHITE);
+                                                    bubble.setPadding(14,12,14,12);bubble.setBackground(bg(mine?0xFF176B5E:0xFF1D4052));
+                                                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=8;
+                                                    target.addView(bubble,p);
+                                                }catch(Exception ignored){}
+                                            }
+                                        });
+                                    }
+                                    @Override public void failure(String error){runOnUiThread(()->{target.removeAllViews();target.addView(label("تعذر تحميل الرسائل: "+error,14,0xFFFFB0A0));});}
+                                });
+                            }catch(Exception e){runOnUiThread(()->toast("تعذر فتح مفتاح المحادثة: "+e.getMessage()));}
+                        }
+                        @Override public void failure(String error){runOnUiThread(()->toast(error));}
+                    });
+                }catch(Exception e){runOnUiThread(()->toast("تعذر تحميل مفتاح المحادثة: "+e.getMessage()));}
+            }
+            @Override public void failure(String error){runOnUiThread(()->toast(error));}
+        });
     }
     private void sendMessage(String conversationId,String plain) {
         if(plain.trim().isEmpty())return;
