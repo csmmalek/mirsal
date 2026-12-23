@@ -26,7 +26,7 @@ The workflow produces a debug APK artifact. A successful CI build proves compila
 - FCM push delivery and token registration.
 - Google sign-in and the original admin setup-code flow.
 - Full group administration (roles, member management, group ownership transfer).
-- Audio recording, general file attachments, emoji/reaction picker, full typing/presence and read/delivery receipts.
+- Inline audio playback and full voice-note waveform/player UI, emoji/reaction picker, full typing/presence and read/delivery receipts.
 - Full status receipt analytics and account deletion flow.
 - Full admin/developer dashboard parity (announcement/maintenance controls, health checks, diagnostics and remaining moderation tools).
 - Recovery/device transfer hardening, key rotation and forward secrecy.
