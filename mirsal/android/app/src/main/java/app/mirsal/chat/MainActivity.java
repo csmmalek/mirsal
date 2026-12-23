@@ -3,6 +3,7 @@ package app.mirsal.chat;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.media.MediaRecorder;
+import android.media.MediaPlayer;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.BitmapFactory;
@@ -46,6 +47,7 @@ public class MainActivity extends Activity {
     private android.widget.ImageView profileAvatarView;
     private byte[] pendingFileBytes;
     private MediaRecorder audioRecorder;
+    private MediaPlayer audioPlayer;
     private java.io.File audioFile;
     private Button recordButton;
     private boolean recordingAudio=false;
@@ -69,7 +71,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();isForeground=true;}
     @Override protected void onPause(){isForeground=false;if(recordingAudio)stopAudioRecording(false);super.onPause();}
-    @Override protected void onDestroy(){releaseAudioRecorder();super.onDestroy();}
+    @Override protected void onDestroy(){releaseAudioRecorder();if(audioPlayer!=null){try{audioPlayer.release();}catch(Exception ignored){}audioPlayer=null;}super.onDestroy();}
 
     private GradientDrawable bg(int color) {
         int resolved=color;
@@ -783,6 +785,17 @@ public class MainActivity extends Activity {
             }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}
         }).start();
     }
+    private void playAudioAttachment(String path,String iv,String name,String mime,SecretKey key) {
+        if(audioPlayer!=null){try{audioPlayer.stop();}catch(Exception ignored){}audioPlayer.release();audioPlayer=null;}
+        api.download(path,new SupabaseClient.BytesCallback(){
+            @Override public void success(byte[] encrypted){try{
+                byte[] plain=CryptoManager.decryptBytes(encrypted,iv,key);java.io.File file=new java.io.File(getCacheDir(),"mirsal-play-"+System.currentTimeMillis()+".m4a");
+                try(java.io.FileOutputStream out=new java.io.FileOutputStream(file)){out.write(plain);}
+                runOnUiThread(()->{try{audioPlayer=new MediaPlayer();audioPlayer.setDataSource(file.getAbsolutePath());audioPlayer.setOnPreparedListener(player->{player.start();toast("تشغيل الرسالة الصوتية");});audioPlayer.setOnCompletionListener(player->{player.release();audioPlayer=null;file.delete();});audioPlayer.setOnErrorListener((player,what,extra)->{player.release();audioPlayer=null;file.delete();toast("تعذر تشغيل التسجيل الصوتي");return true;});audioPlayer.prepareAsync();}catch(Exception e){toast("تعذر تشغيل الصوت: "+e.getMessage());}});
+            }catch(Exception e){runOnUiThread(()->toast("تعذر فك الرسالة الصوتية"));}}
+            @Override public void failure(String e){runOnUiThread(()->toast("تعذر تنزيل التسجيل: "+e));}
+        });
+    }
     private void downloadFileAttachment(String path,String iv,String name,String mime,SecretKey key) {
         api.download(path,new SupabaseClient.BytesCallback(){
             @Override public void success(byte[] encrypted){try{byte[] plain=CryptoManager.decryptBytes(encrypted,iv,key);pendingFileBytes=plain;pendingFileName=name;pendingFileMime=mime;
@@ -823,7 +836,7 @@ public class MainActivity extends Activity {
                                                         file.setPadding(14,12,14,12);file.setBackground(bg(mine?0xFF176B5E:0xFF1D4052));
                                                         file.setOnLongClickListener(v->{showMessageActions(m,mine,key);return true;});
                                                         String path=payload.optString("storage_path"),iv=payload.optString("file_iv"),name=payload.optString("file_name","attachment"),mime=payload.optString("mime","application/octet-stream");
-                                                        file.setOnClickListener(v->downloadFileAttachment(path,iv,name,mime,key));
+                                                        file.setOnClickListener(v->{if(mime.startsWith("audio/"))playAudioAttachment(path,iv,name,mime,key);else downloadFileAttachment(path,iv,name,mime,key);});
                                                         LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.bottomMargin=8;target.addView(file,fp);
                                                     } else if("image".equals(payload.optString("kind"))) {
                                                         TextView imageLabel=label((mine?"أنت: ":"الطرف الآخر: ")+"صورة — اضغط للعرض",14,Color.WHITE);
