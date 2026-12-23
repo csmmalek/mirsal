@@ -16,14 +16,22 @@ public final class SupabaseClient {
 
     public SupabaseClient(Context c) { context = c.getApplicationContext(); }
 
-    public void auth(String email, String password, boolean signup, Callback cb) {
+    public void auth(String email, String password, boolean signup, Callback cb) { auth(email,password,signup,"","",cb); }
+    public void auth(String email,String password,boolean signup,String displayName,String handle,Callback cb) {
         new Thread(() -> {
             try {
                 JSONObject b = new JSONObject(); b.put("email", email); b.put("password", password);
+                if(signup){JSONObject data=new JSONObject();data.put("display_name",displayName);data.put("handle",handle);b.put("data",data);}
                 JSONObject result = request("POST", signup ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password", b, null);
                 cb.success(result);
             } catch (Exception e) { cb.failure(message(e)); }
         }).start();
+    }
+    public void verifyOtp(String email,String token,Callback cb) {
+        new Thread(() -> {try{JSONObject b=new JSONObject();b.put("email",email);b.put("token",token);b.put("type","signup");cb.success(request("POST","/auth/v1/verify",b,null));}catch(Exception e){cb.failure(message(e));}}).start();
+    }
+    public void resetPassword(String email,Callback cb) {
+        new Thread(() -> {try{JSONObject b=new JSONObject();b.put("email",email);cb.success(request("POST","/auth/v1/recover",b,null));}catch(Exception e){cb.failure(message(e));}}).start();
     }
 
     public void get(String path, Callback cb) { run("GET",path,null,cb); }
