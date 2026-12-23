@@ -58,6 +58,18 @@ public final class CryptoManager {
         JSONObject o=new JSONObject(); o.put("ciphertext",Base64.encodeToString(c.doFinal(plain.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP));
         o.put("iv",Base64.encodeToString(iv,Base64.NO_WRAP)); return o;
     }
+    public static JSONObject encryptBytes(byte[] plain,SecretKey key) throws Exception {
+        byte[] iv=new byte[12];RANDOM.nextBytes(iv);
+        Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.ENCRYPT_MODE,key,new GCMParameterSpec(128,iv));
+        JSONObject o=new JSONObject();o.put("ciphertext",Base64.encodeToString(c.doFinal(plain),Base64.NO_WRAP));
+        o.put("iv",Base64.encodeToString(iv,Base64.NO_WRAP));return o;
+    }
+    public static byte[] decryptBytes(byte[] cipher,String iv,SecretKey key) throws Exception {
+        Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.DECRYPT_MODE,key,new GCMParameterSpec(128,Base64.decode(iv,Base64.NO_WRAP)));
+        return c.doFinal(cipher);
+    }
     public static String decrypt(String cipher,String iv,SecretKey key) throws Exception {
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.DECRYPT_MODE,key,new GCMParameterSpec(128,Base64.decode(iv,Base64.NO_WRAP)));
