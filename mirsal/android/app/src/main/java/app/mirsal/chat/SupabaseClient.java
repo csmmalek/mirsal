@@ -113,6 +113,36 @@ public final class SupabaseClient {
         }).start();
     }
 
+    public void uploadStatus(String objectPath,byte[] bytes,String mime,Callback cb) {
+        transferObject("POST","mirsal-statuses",objectPath,bytes,mime,cb,null);
+    }
+    public void downloadStatus(String objectPath,BytesCallback cb) {
+        transferObject("GET","mirsal-statuses",objectPath,null,null,null,cb);
+    }
+    public void deleteStatus(String objectPath,Callback cb) {
+        transferObject("DELETE","mirsal-statuses",objectPath,null,null,cb,null);
+    }
+    private void transferObject(String method,String bucket,String objectPath,byte[] bytes,String mime,Callback callback,BytesCallback bytesCallback) {
+        new Thread(() -> {
+            HttpURLConnection c=null;
+            try {
+                String encoded=android.net.Uri.encode(objectPath,"/");
+                c=(HttpURLConnection)new URL(URL_BASE+"/storage/v1/object/"+("GET".equals(method)?"authenticated/":"")+bucket+"/"+encoded).openConnection();
+                c.setRequestMethod(method);c.setConnectTimeout(20000);c.setReadTimeout(30000);
+                c.setRequestProperty("apikey",KEY);c.setRequestProperty("Authorization","Bearer "+token());
+                if("POST".equals(method)){c.setRequestProperty("Content-Type",mime);c.setDoOutput(true);try(OutputStream out=c.getOutputStream()){out.write(bytes);}}
+                int status=c.getResponseCode();InputStream in=status>=200&&status<300?c.getInputStream():c.getErrorStream();
+                if(status<200||status>=300){StringBuilder error=new StringBuilder();if(in!=null)try(BufferedReader reader=new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)error.append(line);}throw new Exception(status+": "+error);}
+                if("GET".equals(method)){try(InputStream stream=in;java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] buffer=new byte[8192];int n;while((n=stream.read(buffer))!=-1)out.write(buffer,0,n);bytesCallback.success(out.toByteArray());}}
+                else callback.success(in==null?new JSONObject():new JSONObject(readStream(in)));
+            }catch(Exception e){if(bytesCallback!=null)bytesCallback.failure(message(e));else if(callback!=null)callback.failure(message(e));}
+            finally{if(c!=null)c.disconnect();}
+        }).start();
+    }
+    private String readStream(InputStream in)throws Exception{
+        StringBuilder out=new StringBuilder();try(BufferedReader reader=new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)out.append(line);}return out.toString();
+    }
+
     public void download(String objectPath,BytesCallback cb) {
         new Thread(() -> {
             HttpURLConnection c=null;
