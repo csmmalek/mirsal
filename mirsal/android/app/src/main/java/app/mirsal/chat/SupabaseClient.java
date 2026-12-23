@@ -29,6 +29,7 @@ public final class SupabaseClient {
     public void get(String path, Callback cb) { run("GET",path,null,cb); }
     public void post(String path, JSONObject body, Callback cb) { run("POST",path,body,cb); }
     public void patch(String path, JSONObject body, Callback cb) { run("PATCH",path,body,cb); }
+    public void delete(String path, Callback cb) { run("DELETE",path,null,cb); }
 
     private void run(String method,String path,JSONObject body,Callback cb) {
         new Thread(() -> {
