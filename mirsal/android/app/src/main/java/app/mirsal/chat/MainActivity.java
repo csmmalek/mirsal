@@ -34,39 +34,59 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state); api=new SupabaseClient(this);
-        getWindow().setStatusBarColor(0xFF102B3A); getWindow().setNavigationBarColor(0xFF102B3A);
-        authScreen();
+        MirsalTheme.load(this);applySystemColors();authScreen();
+    }
+    private void applySystemColors() {
+        getWindow().setStatusBarColor(MirsalTheme.background);
+        getWindow().setNavigationBarColor(MirsalTheme.background);
     }
     @Override protected void onResume(){super.onResume();isForeground=true;}
     @Override protected void onPause(){isForeground=false;super.onPause();}
 
     private GradientDrawable bg(int color) {
-        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(22);return d;
+        int resolved=color;
+        if(color==0xFF102B3A)resolved=MirsalTheme.background;
+        else if(color==0xFF1D4052)resolved=MirsalTheme.surface;
+        else if(color==0xFF159B82)resolved=MirsalTheme.accent;
+        GradientDrawable d=new GradientDrawable();d.setColor(resolved);d.setCornerRadius(20);
+        d.setStroke(1,MirsalTheme.stroke);return d;
     }
     private TextView label(String value,int size,int color) {
-        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);return t;
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);
+        t.setTextColor(color==Color.WHITE?MirsalTheme.text:(color==0xFF9DB5C1?MirsalTheme.muted:color));
+        return t;
+    }
+    private void styleButton(Button b,boolean primary) {
+        b.setAllCaps(false);b.setTextSize(14);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        b.setTextColor(primary?Color.WHITE:MirsalTheme.text);b.setPadding(16,8,16,8);
+        b.setBackground(bg(primary?0xFF159B82:0xFF1D4052));
+        if(android.os.Build.VERSION.SDK_INT>=21)b.setElevation(2);
     }
     private void authScreen() {
         root=new LinearLayout(this);root.setOrientation(1);root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(26,42,26,24);root.setBackgroundColor(0xFF102B3A);setContentView(root);
+        root.setPadding(24,30,24,24);root.setBackgroundColor(MirsalTheme.background);setContentView(root);
         TextView logo=label("مِرسال",34,Color.WHITE);logo.setTypeface(null,Typeface.BOLD);logo.setGravity(Gravity.CENTER);
-        root.addView(logo,new LinearLayout.LayoutParams(-1,80));
-        TextView heading=label(signup?"إنشاء حساب":"تسجيل الدخول",23,Color.WHITE);
-        heading.setGravity(Gravity.CENTER);root.addView(heading,new LinearLayout.LayoutParams(-1,54));
-        email=input("البريد الإلكتروني",33);password=input("كلمة المرور",129);
-        submit=new Button(this);submit.setText(signup?"إنشاء الحساب":"دخول");submit.setAllCaps(false);
-        submit.setTextColor(Color.WHITE);submit.setBackground(bg(0xFF159B82));
-        root.addView(submit,new LinearLayout.LayoutParams(-1,54));
+        root.addView(logo,new LinearLayout.LayoutParams(-1,82));
+        TextView subtitle=label("مساحتك الآمنة للتواصل",14,MirsalTheme.muted);subtitle.setGravity(Gravity.CENTER);
+        root.addView(subtitle,new LinearLayout.LayoutParams(-1,34));
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(20,22,20,18);panel.setBackground(bg(0xFF1D4052));
+        LinearLayout.LayoutParams panelLp=new LinearLayout.LayoutParams(-1,-2);panelLp.topMargin=24;root.addView(panel,panelLp);
+        TextView heading=label(signup?"إنشاء حساب جديد":"مرحباً بعودتك",22,Color.WHITE);heading.setTypeface(null,Typeface.BOLD);heading.setGravity(Gravity.RIGHT);panel.addView(heading);
+        TextView hint=label(signup?"أدخل بياناتك للبدء":"سجّل الدخول للمتابعة إلى محادثاتك",13,MirsalTheme.muted);hint.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams hintLp=new LinearLayout.LayoutParams(-1,-2);hintLp.bottomMargin=14;panel.addView(hint,hintLp);
+        LinearLayout outer=root;root=panel;email=input("البريد الإلكتروني",33);password=input("كلمة المرور",129);
+        submit=new Button(this);submit.setText(signup?"إنشاء الحساب":"تسجيل الدخول");styleButton(submit,true);
+        LinearLayout.LayoutParams submitLp=new LinearLayout.LayoutParams(-1,54);submitLp.topMargin=8;panel.addView(submit,submitLp);root=outer;
         toggle=new Button(this);toggle.setAllCaps(false);toggle.setBackgroundColor(Color.TRANSPARENT);
-        toggle.setTextColor(0xFFB9D1DC);toggle.setText(signup?"لدي حساب بالفعل":"إنشاء حساب جديد");
+        toggle.setTextColor(MirsalTheme.accentLight);toggle.setText(signup?"لدي حساب بالفعل":"ليس لديك حساب؟ أنشئ حساباً");
         root.addView(toggle,new LinearLayout.LayoutParams(-1,52));
         progress=new ProgressBar(this);progress.setVisibility(View.GONE);root.addView(progress);
         submit.setOnClickListener(v->authenticate());toggle.setOnClickListener(v->{signup=!signup;authScreen();});
     }
     private EditText input(String hint,int type) {
         EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setTextSize(16);
-        e.setTextColor(Color.WHITE);e.setHintTextColor(0xFF9DB5C1);e.setInputType(type);
-        e.setPadding(18,10,18,10);e.setBackground(bg(0xFF1D4052));
+        e.setTextColor(MirsalTheme.text);e.setHintTextColor(MirsalTheme.muted);e.setInputType(type);
+        e.setPadding(16,10,16,10);e.setBackground(bg(0xFF1D4052));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,58);p.bottomMargin=14;root.addView(e,p);return e;
     }
     private void busy(boolean value) {
@@ -148,28 +168,49 @@ public class MainActivity extends Activity {
         });
     }
     private void home(String mail) {
-        root=new LinearLayout(this);root.setOrientation(1);root.setPadding(20,26,20,16);
-        root.setBackgroundColor(0xFF102B3A);setContentView(root);
-        TextView logo=label("مِرسال",30,Color.WHITE);logo.setTypeface(null,Typeface.BOLD);root.addView(logo);
-        root.addView(label(mail,13,0xFF9DB5C1));
-        LinearLayout tabs=new LinearLayout(this);tabs.setPadding(0,16,0,12);
-        addTab(tabs,"المحادثات",()->loadConversations());
-        addTab(tabs,"جهات الاتصال",()->showSearch());
-        addTab(tabs,"الإشعارات",()->showNotifications());
-        addTab(tabs,"الحالات",()->showStatuses());
-        root.addView(tabs);
+        root=new LinearLayout(this);root.setOrientation(1);root.setPadding(18,20,18,14);
+        root.setBackgroundColor(MirsalTheme.background);setContentView(root);
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView logo=label("مِرسال",28,Color.WHITE);logo.setTypeface(null,Typeface.BOLD);
+        header.addView(logo,new LinearLayout.LayoutParams(0,52,1));
+        Button settings=new Button(this);settings.setText("الإعدادات");styleButton(settings,false);
+        header.addView(settings,new LinearLayout.LayoutParams(-2,46));settings.setOnClickListener(v->showSettings(mail));
+        root.addView(header);root.addView(label(mail,13,MirsalTheme.muted));
+        LinearLayout tabs=new LinearLayout(this);tabs.setPadding(0,14,0,14);
+        addTab(tabs,"المحادثات",()->loadConversations());addTab(tabs,"جهات الاتصال",()->showSearch());
+        addTab(tabs,"الإشعارات",()->showNotifications());addTab(tabs,"الحالات",()->showStatuses());root.addView(tabs);
         list=new LinearLayout(this);list.setOrientation(1);
         ScrollView scroll=new ScrollView(this);scroll.addView(list);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        Button logout=new Button(this);logout.setText("تسجيل الخروج");logout.setAllCaps(false);
+        Button logout=new Button(this);logout.setText("تسجيل الخروج");styleButton(logout,false);
         logout.setOnClickListener(v->{if(realtime!=null)realtime.close();api.clear();privateJwk="";wrapKey=null;signup=false;authScreen();});root.addView(logout);
         loadConversations();
     }
     private void addTab(LinearLayout parent,String name,Runnable action) {
-        Button b=new Button(this);b.setText(name);b.setAllCaps(false);b.setTextColor(Color.WHITE);
-        b.setBackground(bg(0xFF1D4052));parent.addView(b,new LinearLayout.LayoutParams(0,48,1));
+        Button b=new Button(this);b.setText(name);styleButton(b,false);
+        LinearLayout.LayoutParams tabLp=new LinearLayout.LayoutParams(0,48,1);tabLp.setMargins(3,0,3,0);parent.addView(b,tabLp);
         b.setOnClickListener(v->action.run());
     }
+    private void showSettings(String mail) {
+        list.removeAllViews();
+        TextView title=label("الإعدادات والتخصيص",22,Color.WHITE);title.setTypeface(null,Typeface.BOLD);list.addView(title);
+        TextView subtitle=label("اختر المظهر الذي يناسبك. يتم حفظ اختيارك على هذا الجهاز.",13,MirsalTheme.muted);
+        LinearLayout.LayoutParams subLp=new LinearLayout.LayoutParams(-1,-2);subLp.bottomMargin=18;list.addView(subtitle,subLp);
+        for(String name:MirsalTheme.names()) {
+            final String chosen=name;
+            LinearLayout card=new LinearLayout(this);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(14,12,14,12);card.setBackground(bg(0xFF1D4052));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,62);lp.bottomMargin=9;list.addView(card,lp);
+            TextView swatch=label("●",24,MirsalTheme.previewAccent(name));card.addView(swatch,new LinearLayout.LayoutParams(42,-2));
+            TextView label=label(name,16,Color.WHITE);label.setTypeface(null,Typeface.BOLD);card.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+            TextView state=label(name.equals(MirsalTheme.currentName())?"مفعّل":"اختيار",12,name.equals(MirsalTheme.currentName())?MirsalTheme.accentLight:MirsalTheme.muted);card.addView(state);
+            card.setOnClickListener(v->{MirsalTheme.select(this,chosen);applySystemColors();home(mail);showSettings(mail);});
+        }
+        TextView section=label("الحساب",18,Color.WHITE);section.setTypeface(null,Typeface.BOLD);
+        LinearLayout.LayoutParams secLp=new LinearLayout.LayoutParams(-1,-2);secLp.topMargin=14;secLp.bottomMargin=8;list.addView(section,secLp);
+        Button logout=new Button(this);logout.setText("تسجيل الخروج");styleButton(logout,false);list.addView(logout,new LinearLayout.LayoutParams(-1,50));
+        logout.setOnClickListener(v->{if(realtime!=null)realtime.close();api.clear();privateJwk="";wrapKey=null;signup=false;authScreen();});
+    }
+
     private void loadConversations() {
         if(list==null)return;list.removeAllViews();list.addView(label("جاري تحميل المحادثات...",15,0xFFB9D1DC));
         api.get("/rest/v1/conversation_members?select=conversation_id,unread_count,last_message_at,conversations(id,title,type,updated_at)&user_id=eq."+userId+"&order=last_message_at.desc",new SupabaseClient.Callback(){
@@ -180,7 +221,7 @@ public class MainActivity extends Activity {
                     JSONObject row=rows.optJSONObject(i),conv=row==null?null:row.optJSONObject("conversations");
                     if(conv==null)continue;
                     String id=conv.optString("id"),title=conv.optString("title","محادثة");
-                    Button item=new Button(MainActivity.this);item.setAllCaps(false);item.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+                    Button item=new Button(MainActivity.this);styleButton(item,false);item.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
                     item.setText(title+"    "+(row.optInt("unread_count")>0?"("+row.optInt("unread_count")+")":""));
                     item.setOnClickListener(v->openConversation(id,title));
                     list.addView(item,new LinearLayout.LayoutParams(-1,58));
@@ -192,7 +233,7 @@ public class MainActivity extends Activity {
     private void showSearch() {
         list.removeAllViews();EditText q=new EditText(this);q.setSingleLine(true);q.setHint("ابحث بالمعرّف أو اسم المستخدم");
         list.addView(q);Button search=new Button(this);search.setText("بحث");search.setAllCaps(false);list.addView(search);
-        search.setOnClickListener(v->searchUsers(q.getText().toString().trim()));
+        styleButton(search,true);search.setOnClickListener(v->searchUsers(q.getText().toString().trim()));
     }
     private void searchUsers(String query) {
         if(query.isEmpty()){toast("أدخل معرّف المستخدم");return;}
@@ -204,7 +245,7 @@ public class MainActivity extends Activity {
                 if(rows==null||rows.length()==0){list.addView(label("لم يتم العثور على مستخدم.",15,0xFFB9D1DC));return;}
                 for(int i=0;i<rows.length();i++){
                     JSONObject p=rows.optJSONObject(i);if(p==null||p.optString("id").equals(userId))continue;
-                    Button b=new Button(MainActivity.this);b.setAllCaps(false);
+                    Button b=new Button(MainActivity.this);styleButton(b,false);
                     b.setText(p.optString("display_name")+"  ·  "+p.optString("uid"));
                     String id=p.optString("id"),name=p.optString("display_name"),pub=p.optJSONObject("public_key")==null?"{}":p.optJSONObject("public_key").toString();
                     b.setOnClickListener(v->createDirect(id,name,pub));list.addView(b);
