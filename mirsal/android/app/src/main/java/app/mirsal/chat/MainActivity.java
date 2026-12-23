@@ -906,7 +906,7 @@ public class MainActivity extends Activity {
                 StringBuilder details=new StringBuilder(title).append("\n\nالأعضاء:");String otherId="";
                 JSONArray rows=r.optJSONArray("items");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null)continue;JSONObject p=row.optJSONObject("profiles");details.append("\n• ").append(p==null?"مستخدم":p.optString("display_name","مستخدم")).append("  #").append(p==null?"":p.optString("uid","")).append(" · ").append(row.optString("role","member"));if(!userId.equals(row.optString("user_id")))otherId=row.optString("user_id");}
                 final String targetUser=otherId;AlertDialog.Builder dialog=new AlertDialog.Builder(MainActivity.this).setTitle("معلومات المحادثة").setMessage(details.toString()).setPositiveButton("إغلاق",null);
-                if(!targetUser.isEmpty())dialog.setNegativeButton("حظر المستخدم",(d,w)->blockUser(targetUser));dialog.show();
+                if(rows!=null&&rows.length()==2&&!targetUser.isEmpty())dialog.setNegativeButton("حظر المستخدم",(d,w)->blockUser(targetUser));dialog.show();
             });}
             @Override public void failure(String e){runOnUiThread(()->toast("تعذر تحميل معلومات المحادثة: "+e));}
         });
