@@ -32,8 +32,20 @@ public final class SupabaseClient {
 
     private void run(String method,String path,JSONObject body,Callback cb) {
         new Thread(() -> {
-            try { cb.success(request(method,path,body,token())); }
-            catch (Exception e) { cb.failure(message(e)); }
+            try {
+                JSONObject result;
+                try { result=request(method,path,body,token()); }
+                catch(Exception first) {
+                    if(!message(first).contains("401")) throw first;
+                    String refresh=context.getSharedPreferences(PREF,0).getString("refresh","");
+                    if(refresh.isEmpty()) throw first;
+                    JSONObject b=new JSONObject();b.put("refresh_token",refresh);
+                    JSONObject renewed=request("POST","/auth/v1/token?grant_type=refresh_token",b,null);
+                    save(renewed);
+                    result=request(method,path,body,token());
+                }
+                cb.success(result);
+            } catch (Exception e) { cb.failure(message(e)); }
         }).start();
     }
 
