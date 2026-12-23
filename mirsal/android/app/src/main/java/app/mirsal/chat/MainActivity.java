@@ -8,96 +8,282 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
+import org.json.JSONArray;
 import org.json.JSONObject;
+import javax.crypto.SecretKey;
 
 public class MainActivity extends Activity {
-    public static volatile boolean isForeground = false;
+    public static volatile boolean isForeground=false;
     private SupabaseClient api;
-    private LinearLayout root;
-    private EditText email, password;
-    private Button submit, toggle;
+    private LinearLayout root, list;
+    private EditText email,password;
+    private Button submit,toggle;
     private ProgressBar progress;
-    private boolean signup = false;
+    private boolean signup=false;
+    private String userId="", privateJwk="";
+    private SecretKey wrapKey;
 
     @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
-        api = new SupabaseClient(this);
-        getWindow().setStatusBarColor(0xFF102B3A);
-        getWindow().setNavigationBarColor(0xFF102B3A);
+        super.onCreate(state); api=new SupabaseClient(this);
+        getWindow().setStatusBarColor(0xFF102B3A); getWindow().setNavigationBarColor(0xFF102B3A);
         authScreen();
     }
+    @Override protected void onResume(){super.onResume();isForeground=true;}
+    @Override protected void onPause(){isForeground=false;super.onPause();}
 
     private GradientDrawable bg(int color) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color); d.setCornerRadius(22); return d;
+        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(22);return d;
     }
-    private TextView label(String value, int size, int color) {
-        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color); return t;
+    private TextView label(String value,int size,int color) {
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);return t;
     }
     private void authScreen() {
-        root = new LinearLayout(this); root.setOrientation(1); root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(26, 42, 26, 24); root.setBackgroundColor(0xFF102B3A); setContentView(root);
-        TextView logo = label("مِرسال", 34, Color.WHITE); logo.setTypeface(null, Typeface.BOLD); logo.setGravity(Gravity.CENTER);
-        root.addView(logo, new LinearLayout.LayoutParams(-1, 80));
-        TextView heading = label(signup ? "إنشاء حساب" : "تسجيل الدخول", 23, Color.WHITE);
-        heading.setGravity(Gravity.CENTER); root.addView(heading, new LinearLayout.LayoutParams(-1, 54));
-        email = input("البريد الإلكتروني", 33);
-        password = input("كلمة المرور", 129);
-        submit = new Button(this); submit.setText(signup ? "إنشاء الحساب" : "دخول"); submit.setAllCaps(false);
-        submit.setTextColor(Color.WHITE); submit.setBackground(bg(0xFF159B82));
-        root.addView(submit, new LinearLayout.LayoutParams(-1, 54));
-        toggle = new Button(this); toggle.setAllCaps(false); toggle.setBackgroundColor(Color.TRANSPARENT);
-        toggle.setTextColor(0xFFB9D1DC); toggle.setText(signup ? "لدي حساب بالفعل" : "إنشاء حساب جديد");
-        root.addView(toggle, new LinearLayout.LayoutParams(-1, 52));
-        progress = new ProgressBar(this); progress.setVisibility(View.GONE); root.addView(progress);
-        submit.setOnClickListener(v -> authenticate());
-        toggle.setOnClickListener(v -> { signup = !signup; authScreen(); });
+        root=new LinearLayout(this);root.setOrientation(1);root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.setPadding(26,42,26,24);root.setBackgroundColor(0xFF102B3A);setContentView(root);
+        TextView logo=label("مِرسال",34,Color.WHITE);logo.setTypeface(null,Typeface.BOLD);logo.setGravity(Gravity.CENTER);
+        root.addView(logo,new LinearLayout.LayoutParams(-1,80));
+        TextView heading=label(signup?"إنشاء حساب":"تسجيل الدخول",23,Color.WHITE);
+        heading.setGravity(Gravity.CENTER);root.addView(heading,new LinearLayout.LayoutParams(-1,54));
+        email=input("البريد الإلكتروني",33);password=input("كلمة المرور",129);
+        submit=new Button(this);submit.setText(signup?"إنشاء الحساب":"دخول");submit.setAllCaps(false);
+        submit.setTextColor(Color.WHITE);submit.setBackground(bg(0xFF159B82));
+        root.addView(submit,new LinearLayout.LayoutParams(-1,54));
+        toggle=new Button(this);toggle.setAllCaps(false);toggle.setBackgroundColor(Color.TRANSPARENT);
+        toggle.setTextColor(0xFFB9D1DC);toggle.setText(signup?"لدي حساب بالفعل":"إنشاء حساب جديد");
+        root.addView(toggle,new LinearLayout.LayoutParams(-1,52));
+        progress=new ProgressBar(this);progress.setVisibility(View.GONE);root.addView(progress);
+        submit.setOnClickListener(v->authenticate());toggle.setOnClickListener(v->{signup=!signup;authScreen();});
     }
-    private EditText input(String hint, int type) {
-        EditText e = new EditText(this); e.setSingleLine(true); e.setHint(hint); e.setTextSize(16);
-        e.setTextColor(Color.WHITE); e.setHintTextColor(0xFF9DB5C1); e.setInputType(type);
-        e.setPadding(18, 10, 18, 10); e.setBackground(bg(0xFF1D4052));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, 58); p.bottomMargin = 14; root.addView(e,p); return e;
+    private EditText input(String hint,int type) {
+        EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setTextSize(16);
+        e.setTextColor(Color.WHITE);e.setHintTextColor(0xFF9DB5C1);e.setInputType(type);
+        e.setPadding(18,10,18,10);e.setBackground(bg(0xFF1D4052));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,58);p.bottomMargin=14;root.addView(e,p);return e;
+    }
+    private void busy(boolean value) {
+        submit.setEnabled(!value);toggle.setEnabled(!value);progress.setVisibility(value?View.VISIBLE:View.GONE);
     }
     private void authenticate() {
-        String mail = email.getText().toString().trim(), pass = password.getText().toString();
-        if (!mail.contains("@") || pass.length() < 8) {
-            Toast.makeText(this, "تحقق من البريد وكلمة المرور (8 أحرف على الأقل)", Toast.LENGTH_LONG).show(); return;
-        }
-        submit.setEnabled(false); toggle.setEnabled(false); progress.setVisibility(View.VISIBLE);
-        api.auth(mail, pass, signup, new SupabaseClient.Callback() {
+        String mail=email.getText().toString().trim().toLowerCase(),pass=password.getText().toString();
+        if(!mail.contains("@")||pass.length()<8){toast("تحقق من البريد وكلمة المرور (8 أحرف على الأقل)");return;}
+        busy(true);
+        api.auth(mail,pass,signup,new SupabaseClient.Callback(){
             @Override public void success(JSONObject data) {
-                runOnUiThread(() -> {
-                    progress.setVisibility(View.GONE); submit.setEnabled(true); toggle.setEnabled(true);
-                    if (!data.has("access_token")) {
-                        Toast.makeText(MainActivity.this, "تم إنشاء الحساب. تحقق من بريدك ثم سجّل الدخول.", Toast.LENGTH_LONG).show();
-                        signup = false; authScreen(); return;
-                    }
-                    try { api.save(data); home(mail); }
-                    catch (Exception e) { Toast.makeText(MainActivity.this, "تعذر حفظ الجلسة", Toast.LENGTH_LONG).show(); }
+                runOnUiThread(()->{
+                    busy(false);
+                    if(!data.has("access_token")){toast("تم إنشاء الحساب. تحقق من بريدك ثم سجّل الدخول.");signup=false;authScreen();return;}
+                    try {
+                        api.save(data);
+                        JSONObject user=data.optJSONObject("user");
+                        if(user==null){toast("تعذر قراءة بيانات الحساب");return;}
+                        userId=user.getString("id");
+                        initializeProfile(mail,pass);
+                    } catch(Exception e){toast("تعذر تجهيز الحساب: "+e.getMessage());}
                 });
             }
-            @Override public void failure(String message) {
-                runOnUiThread(() -> {
-                    progress.setVisibility(View.GONE); submit.setEnabled(true); toggle.setEnabled(true);
-                    Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
-                });
-            }
+            @Override public void failure(String message){runOnUiThread(()->{busy(false);toast(message);});}
         });
     }
-    @Override protected void onResume() { super.onResume(); isForeground = true; }
-    @Override protected void onPause() { isForeground = false; super.onPause(); }
-
-    private void home(String mail) {
-        root = new LinearLayout(this); root.setOrientation(1); root.setPadding(22,30,22,20);
-        root.setBackgroundColor(0xFF102B3A); setContentView(root);
-        TextView logo = label("مِرسال", 30, Color.WHITE); logo.setTypeface(null,Typeface.BOLD); root.addView(logo);
-        root.addView(label(mail,14,0xFF9DB5C1));
-        TextView tabs = label("المحادثات                         الحالات                         المكالمات",15,Color.WHITE);
-        tabs.setGravity(Gravity.CENTER); tabs.setPadding(0,24,0,24); root.addView(tabs);
-        TextView state = label("تم الاتصال بحسابك بنجاح.\n\nيجري تجهيز الملف الشخصي ومفاتيح التشفير والمحادثات.",16,0xFFB9D1DC);
-        state.setGravity(Gravity.CENTER); root.addView(state,new LinearLayout.LayoutParams(-1,0,1));
-        Button out = new Button(this); out.setText("تسجيل الخروج"); out.setAllCaps(false);
-        out.setOnClickListener(v -> { api.clear(); signup=false; authScreen(); }); root.addView(out);
+    private void initializeProfile(String mail,String pass) {
+        try { wrapKey=CryptoManager.passwordWrapKey(mail,pass); }
+        catch(Exception e){toast("تعذر تهيئة التشفير");return;}
+        api.get("/rest/v1/profiles?select=id,display_name,public_key&id=eq."+userId,new SupabaseClient.Callback(){
+            @Override public void success(JSONObject result) {
+                try {
+                    JSONArray rows=result.optJSONArray("items");
+                    if(rows==null||rows.length()==0){runOnUiThread(()->toast("ملف المستخدم غير موجود؛ أعد المحاولة"));return;}
+                    JSONObject profile=rows.getJSONObject(0);
+                    JSONObject publicKey=profile.optJSONObject("public_key");
+                    if(publicKey==null||!publicKey.has("x")) createIdentity(mail);
+                    else loadPrivateKey();
+                } catch(Exception e){runOnUiThread(()->toast("تعذر قراءة الملف الشخصي: "+e.getMessage()));}
+            }
+            @Override public void failure(String message){runOnUiThread(()->toast(message));}
+        });
     }
+    private void createIdentity(String mail) {
+        try {
+            JSONObject pair=CryptoManager.newIdentity();
+            JSONObject pub=new JSONObject(pair.getString("public"));
+            JSONObject encrypted=CryptoManager.encrypt(pair.getString("private"),wrapKey);
+            JSONObject update=new JSONObject();update.put("public_key",pub);
+            api.patch("/rest/v1/profiles?id=eq."+userId,update,new SupabaseClient.Callback(){
+                @Override public void success(JSONObject ignored) {
+                    try {
+                        JSONObject backup=new JSONObject();backup.put("user_id",userId);
+                        backup.put("encrypted_private_key",encrypted.getString("ciphertext"));
+                        backup.put("private_key_iv",encrypted.getString("iv"));
+                        api.post("/rest/v1/private_user_keys",backup,new SupabaseClient.Callback(){
+                            @Override public void success(JSONObject response){privateJwk=pair.optString("private");runOnUiThread(()->home(mail));}
+                            @Override public void failure(String message){runOnUiThread(()->toast("تعذر حفظ مفتاح التشفير: "+message));}
+                        });
+                    } catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}
+                }
+                @Override public void failure(String message){runOnUiThread(()->toast("تعذر حفظ المفتاح العام: "+message));}
+            });
+        } catch(Exception e){toast("تعذر إنشاء مفاتيح التشفير: "+e.getMessage());}
+    }
+    private void loadPrivateKey() {
+        api.get("/rest/v1/private_user_keys?select=encrypted_private_key,private_key_iv&user_id=eq."+userId,new SupabaseClient.Callback(){
+            @Override public void success(JSONObject result) {
+                try {
+                    JSONArray rows=result.optJSONArray("items");
+                    if(rows==null||rows.length()==0){runOnUiThread(()->toast("نسخة مفتاحك الخاص غير موجودة؛ لا يمكن استعادة التشفير بأمان."));return;}
+                    JSONObject row=rows.getJSONObject(0);
+                    privateJwk=CryptoManager.decrypt(row.getString("encrypted_private_key"),row.getString("private_key_iv"),wrapKey);
+                    runOnUiThread(()->home(email.getText().toString().trim()));
+                } catch(Exception e){runOnUiThread(()->toast("كلمة المرور لا تفتح نسخة مفتاح التشفير أو أن النسخة تالفة."));}
+            }
+            @Override public void failure(String message){runOnUiThread(()->toast("تعذر استعادة مفتاح التشفير: "+message));}
+        });
+    }
+    private void home(String mail) {
+        root=new LinearLayout(this);root.setOrientation(1);root.setPadding(20,26,20,16);
+        root.setBackgroundColor(0xFF102B3A);setContentView(root);
+        TextView logo=label("مِرسال",30,Color.WHITE);logo.setTypeface(null,Typeface.BOLD);root.addView(logo);
+        root.addView(label(mail,13,0xFF9DB5C1));
+        LinearLayout tabs=new LinearLayout(this);tabs.setPadding(0,16,0,12);
+        addTab(tabs,"المحادثات",()->loadConversations());
+        addTab(tabs,"جهات الاتصال",()->showSearch());
+        addTab(tabs,"الحالات",()->showNotice("الحالات ستضاف في المرحلة التالية."));
+        root.addView(tabs);
+        list=new LinearLayout(this);list.setOrientation(1);
+        ScrollView scroll=new ScrollView(this);scroll.addView(list);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        Button logout=new Button(this);logout.setText("تسجيل الخروج");logout.setAllCaps(false);
+        logout.setOnClickListener(v->{api.clear();privateJwk="";wrapKey=null;signup=false;authScreen();});root.addView(logout);
+        loadConversations();
+    }
+    private void addTab(LinearLayout parent,String name,Runnable action) {
+        Button b=new Button(this);b.setText(name);b.setAllCaps(false);b.setTextColor(Color.WHITE);
+        b.setBackground(bg(0xFF1D4052));parent.addView(b,new LinearLayout.LayoutParams(0,48,1));
+        b.setOnClickListener(v->action.run());
+    }
+    private void loadConversations() {
+        if(list==null)return;list.removeAllViews();list.addView(label("جاري تحميل المحادثات...",15,0xFFB9D1DC));
+        api.get("/rest/v1/conversation_members?select=conversation_id,unread_count,conversations(id,title,type,updated_at)&user_id=eq."+userId+"&order=joined_at.desc",new SupabaseClient.Callback(){
+            @Override public void success(JSONObject result){runOnUiThread(()->{
+                list.removeAllViews();JSONArray rows=result.optJSONArray("items");
+                if(rows==null||rows.length()==0){list.addView(label("لا توجد محادثات بعد. ابدأ محادثة من جهات الاتصال.",15,0xFFB9D1DC));return;}
+                for(int i=0;i<rows.length();i++){
+                    JSONObject row=rows.optJSONObject(i),conv=row==null?null:row.optJSONObject("conversations");
+                    if(conv==null)continue;
+                    String id=conv.optString("id"),title=conv.optString("title","محادثة");
+                    Button item=new Button(MainActivity.this);item.setAllCaps(false);item.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+                    item.setText(title+"    "+(row.optInt("unread_count")>0?"("+row.optInt("unread_count")+")":""));
+                    item.setOnClickListener(v->openConversation(id,title));
+                    list.addView(item,new LinearLayout.LayoutParams(-1,58));
+                }
+            });}
+            @Override public void failure(String message){runOnUiThread(()->{list.removeAllViews();list.addView(label("تعذر تحميل المحادثات: "+message,14,0xFFFFB0A0));});}
+        });
+    }
+    private void showSearch() {
+        list.removeAllViews();EditText q=new EditText(this);q.setSingleLine(true);q.setHint("ابحث بالمعرّف أو اسم المستخدم");
+        list.addView(q);Button search=new Button(this);search.setText("بحث");search.setAllCaps(false);list.addView(search);
+        search.setOnClickListener(v->searchUsers(q.getText().toString().trim()));
+    }
+    private void searchUsers(String query) {
+        if(query.isEmpty()){toast("أدخل معرّف المستخدم");return;}
+        list.removeAllViews();list.addView(label("جاري البحث...",14,Color.WHITE));
+        String filter=query.matches("[0-9]{5}")?"uid=eq."+query:"handle=ilike."+query.replace(" ","");
+        api.get("/rest/v1/profiles?select=id,uid,handle,display_name,public_key&"+filter+"&limit=20",new SupabaseClient.Callback(){
+            @Override public void success(JSONObject result){runOnUiThread(()->{
+                list.removeAllViews();JSONArray rows=result.optJSONArray("items");
+                if(rows==null||rows.length()==0){list.addView(label("لم يتم العثور على مستخدم.",15,0xFFB9D1DC));return;}
+                for(int i=0;i<rows.length();i++){
+                    JSONObject p=rows.optJSONObject(i);if(p==null||p.optString("id").equals(userId))continue;
+                    Button b=new Button(MainActivity.this);b.setAllCaps(false);
+                    b.setText(p.optString("display_name")+"  ·  "+p.optString("uid"));
+                    String id=p.optString("id"),name=p.optString("display_name"),pub=p.optJSONObject("public_key")==null?"{}":p.optJSONObject("public_key").toString();
+                    b.setOnClickListener(v->createDirect(id,name,pub));list.addView(b);
+                }
+            });}
+            @Override public void failure(String message){runOnUiThread(()->toast(message));}
+        });
+    }
+    private void createDirect(String otherId,String name,String otherPublic) {
+        try {
+            byte[] raw=CryptoManager.randomConversationKey();
+            JSONObject self=CryptoManager.newIdentity();
+            // Use the account's stored private identity and fetch the caller's public key.
+            api.get("/rest/v1/profiles?select=public_key&id=eq."+userId,new SupabaseClient.Callback(){
+                @Override public void success(JSONObject result){
+                    try {
+                        JSONObject me=result.getJSONArray("items").getJSONObject(0).getJSONObject("public_key");
+                        JSONObject a=CryptoManager.wrapConversationKey(raw,privateJwk,me.toString());
+                        JSONObject b=CryptoManager.wrapConversationKey(raw,privateJwk,otherPublic);
+                        JSONObject conversation=new JSONObject();conversation.put("type","direct");conversation.put("title",name);conversation.put("created_by",userId);
+                        api.post("/rest/v1/conversations",conversation,new SupabaseClient.Callback(){
+                            @Override public void success(JSONObject created){
+                                try {
+                                    JSONArray c=created.getJSONArray("items");String cid=c.getJSONObject(0).getString("id");
+                                    JSONArray members=new JSONArray();
+                                    members.put(member(cid,userId,a,userId));
+                                    members.put(member(cid,otherId,b,userId));
+                                    JSONObject payload=new JSONObject();payload.put("rows",members);
+                                    api.post("/rest/v1/conversation_members",members.getJSONObject(0),new SupabaseClient.Callback(){
+                                        @Override public void success(JSONObject one){
+                                            api.post("/rest/v1/conversation_members",members.getJSONObject(1),new SupabaseClient.Callback(){
+                                                @Override public void success(JSONObject two){runOnUiThread(()->openConversation(cid,name));}
+                                                @Override public void failure(String error){runOnUiThread(()->toast("تعذرت إضافة الطرف الآخر: "+error));}
+                                            });
+                                        }
+                                        @Override public void failure(String error){runOnUiThread(()->toast("تعذرت إضافة المحادثة: "+error));}
+                                    });
+                                }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}
+                            }
+                            @Override public void failure(String error){runOnUiThread(()->toast("تعذر إنشاء المحادثة: "+error));}
+                        });
+                    }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}
+                }
+                @Override public void failure(String error){runOnUiThread(()->toast(error));}
+            });
+        }catch(Exception e){toast(e.getMessage());}
+    }
+    private JSONObject member(String cid,String uid,JSONObject wrapped,String by)throws Exception {
+        JSONObject o=new JSONObject();o.put("conversation_id",cid);o.put("user_id",uid);
+        o.put("wrapped_key",wrapped.getString("ciphertext"));o.put("wrap_iv",wrapped.getString("iv"));o.put("wrapped_by",by);return o;
+    }
+    private void openConversation(String id,String title) {
+        list.removeAllViews();TextView heading=label(title,20,Color.WHITE);list.addView(heading);
+        list.addView(label("تشفير AES-256-GCM مفعّل للرسائل. واجهة الإرسال قيد الإكمال.",13,0xFF9DB5C1));
+        EditText message=new EditText(this);message.setHint("اكتب رسالة");list.addView(message);
+        Button send=new Button(this);send.setText("إرسال");send.setAllCaps(false);list.addView(send);
+        send.setOnClickListener(v->sendMessage(id,message.getText().toString()));
+        Button back=new Button(this);back.setText("رجوع للمحادثات");back.setAllCaps(false);back.setOnClickListener(v->loadConversations());list.addView(back);
+    }
+    private void sendMessage(String conversationId,String plain) {
+        if(plain.trim().isEmpty())return;
+        try {
+            // The sender unwraps their own copy of the conversation key using the creator's public key.
+            api.get("/rest/v1/conversation_members?select=wrapped_key,wrap_iv,wrapped_by&conversation_id=eq."+conversationId+"&user_id=eq."+userId,new SupabaseClient.Callback(){
+                @Override public void success(JSONObject rows){
+                    try {
+                        JSONObject m=rows.getJSONArray("items").getJSONObject(0);
+                        api.get("/rest/v1/profiles?select=public_key&id=eq."+m.getString("wrapped_by"),new SupabaseClient.Callback(){
+                            @Override public void success(JSONObject p){
+                                try {
+                                    String pub=p.getJSONArray("items").getJSONObject(0).getJSONObject("public_key").toString();
+                                    byte[] raw=CryptoManager.unwrapConversationKey(m.getString("wrapped_key"),m.getString("wrap_iv"),privateJwk,pub);
+                                    javax.crypto.SecretKey key=new javax.crypto.spec.SecretKeySpec(raw,"AES");
+                                    JSONObject encrypted=CryptoManager.encrypt(new JSONObject().put("text",plain).toString(),key);
+                                    JSONObject row=new JSONObject();row.put("conversation_id",conversationId);row.put("sender_id",userId);
+                                    row.put("type","text");row.put("ciphertext",encrypted.getString("ciphertext"));row.put("iv",encrypted.getString("iv"));
+                                    api.post("/rest/v1/messages",row,new SupabaseClient.Callback(){
+                                        @Override public void success(JSONObject saved){runOnUiThread(()->{toast("تم إرسال الرسالة المشفّرة.");openConversation(conversationId,"المحادثة");});}
+                                        @Override public void failure(String error){runOnUiThread(()->toast("تعذر الإرسال: "+error));}
+                                    });
+                                }catch(Exception e){runOnUiThread(()->toast("تعذر فك مفتاح المحادثة: "+e.getMessage()));}
+                            }
+                            @Override public void failure(String error){runOnUiThread(()->toast(error));}
+                        });
+                    }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}
+                }
+                @Override public void failure(String error){runOnUiThread(()->toast(error));}
+            });
+        }catch(Exception e){toast(e.getMessage());}
+    }
+    private void showNotice(String text){list.removeAllViews();list.addView(label(text,15,0xFFB9D1DC));}
+    private void toast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
 }
