@@ -547,10 +547,16 @@ public class MainActivity extends Activity {
         });
     }
 
+    private android.widget.ImageView avatarView(String name,String path,int size) {
+        android.widget.ImageView avatar=new android.widget.ImageView(this);avatar.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable bg=new GradientDrawable();bg.setColor(MirsalTheme.accentDark);bg.setShape(GradientDrawable.OVAL);avatar.setBackground(bg);avatar.setImageResource(android.R.drawable.ic_menu_myplaces);avatar.setClipToOutline(true);
+        if(path!=null&&!path.isEmpty())api.downloadAvatar(path,new SupabaseClient.BytesCallback(){@Override public void success(byte[] data){runOnUiThread(()->avatar.setImageBitmap(BitmapFactory.decodeByteArray(data,0,data.length)));}@Override public void failure(String e){}});
+        return avatar;
+    }
     private void loadConversations() {
         if(list==null)return;
         list.removeAllViews();list.addView(label("جاري تحميل المحادثات...",15,MirsalTheme.muted));
-        api.get("/rest/v1/conversation_members?select=conversation_id,unread_count,last_message_at,conversations(id,title,type,updated_at)&user_id=eq."+userId+"&order=last_message_at.desc",new SupabaseClient.Callback(){
+        api.get("/rest/v1/conversation_members?select=conversation_id,unread_count,last_message_at,conversations(id,title,type,updated_at,conversation_members(user_id,profiles(display_name,avatar_path)))&user_id=eq."+userId+"&order=last_message_at.desc",new SupabaseClient.Callback(){
             @Override public void success(JSONObject result){runOnUiThread(()->{
                 list.removeAllViews();JSONArray rows=result.optJSONArray("items");
                 if(rows==null||rows.length()==0){list.addView(label("لا توجد محادثات بعد. ابدأ محادثة من جهات الاتصال.",15,MirsalTheme.muted));return;}
@@ -559,9 +565,9 @@ public class MainActivity extends Activity {
                     String id=conv.optString("id"),title=conv.optString("title","محادثة");
                     LinearLayout item=new LinearLayout(MainActivity.this);item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(12,8,12,8);item.setBackground(bg(0xFF1D4052));
                     LinearLayout.LayoutParams itemLp=new LinearLayout.LayoutParams(-1,72);itemLp.bottomMargin=8;list.addView(item,itemLp);
-                    TextView avatar=label(title.isEmpty()?"م":title.substring(0,1),20,Color.WHITE);avatar.setGravity(Gravity.CENTER);
-                    GradientDrawable avatarBg=new GradientDrawable();avatarBg.setColor(MirsalTheme.accentDark);avatarBg.setShape(GradientDrawable.OVAL);avatar.setBackground(avatarBg);
-                    item.addView(avatar,new LinearLayout.LayoutParams(48,48));
+                    String avatarPath="";JSONArray members=conv.optJSONArray("conversation_members");
+                    if(members!=null)for(int m=0;m<members.length();m++){JSONObject member=members.optJSONObject(m);if(member!=null&&!userId.equals(member.optString("user_id"))){JSONObject profile=member.optJSONObject("profiles");if(profile!=null)avatarPath=profile.optString("avatar_path","");break;}}
+                    item.addView(avatarView(title,avatarPath,48),new LinearLayout.LayoutParams(48,48));
                     LinearLayout details=new LinearLayout(MainActivity.this);details.setOrientation(1);details.setPadding(12,0,10,0);item.addView(details,new LinearLayout.LayoutParams(0,-2,1));
                     TextView name=label(title,15,MirsalTheme.text);name.setTypeface(null,Typeface.BOLD);details.addView(name);
                     String time=row.optString("last_message_at","");details.addView(label(time.isEmpty()?"ابدأ محادثة جديدة":"آخر نشاط · "+time,11,MirsalTheme.muted));
@@ -584,7 +590,7 @@ public class MainActivity extends Activity {
         if(query.isEmpty()){toast("أدخل معرّف المستخدم أو اسم المستخدم");return;}
         list.removeAllViews();list.addView(label("جاري البحث...",14,MirsalTheme.text));
         String filter=query.matches("[0-9]{5}")?"uid=eq."+query:"handle=ilike."+android.net.Uri.encode(query);
-        api.get("/rest/v1/profiles?select=id,uid,handle,display_name,public_key&"+filter+"&limit=20",new SupabaseClient.Callback(){
+        api.get("/rest/v1/profiles?select=id,uid,handle,display_name,public_key,avatar_path&"+filter+"&limit=20",new SupabaseClient.Callback(){
             @Override public void success(JSONObject result){runOnUiThread(()->{
                 list.removeAllViews();JSONArray rows=result.optJSONArray("items");
                 if(rows==null||rows.length()==0){list.addView(label("لم يتم العثور على مستخدم.",15,MirsalTheme.muted));return;}
@@ -593,7 +599,8 @@ public class MainActivity extends Activity {
                     String id=p.optString("id"),name=p.optString("display_name"),pub=p.optJSONObject("public_key")==null?"{}":p.optJSONObject("public_key").toString();
                     LinearLayout row=new LinearLayout(MainActivity.this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,5,8,5);row.setBackground(bg(0xFF1D4052));
                     LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,58);rowLp.bottomMargin=7;list.addView(row,rowLp);
-                    TextView user=label(name+"  ·  #"+p.optString("uid"),14,MirsalTheme.text);row.addView(user,new LinearLayout.LayoutParams(0,-2,1));
+                    row.addView(avatarView(name,p.optString("avatar_path",""),40),new LinearLayout.LayoutParams(40,40));
+                    TextView user=label(name+"  ·  #"+p.optString("uid"),14,MirsalTheme.text);user.setPadding(8,0,8,0);row.addView(user,new LinearLayout.LayoutParams(0,-2,1));
                     Button direct=makeButton();direct.setText("محادثة");row.addView(direct,new LinearLayout.LayoutParams(92,44));direct.setOnClickListener(v->createDirect(id,name,pub));
                     Button add=makeButton();add.setText("إضافة");row.addView(add,new LinearLayout.LayoutParams(82,44));
                     add.setOnClickListener(v->{JSONObject found=null;for(JSONObject x:selectedGroupMembers)if(id.equals(x.optString("id")))found=x;
