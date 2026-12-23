@@ -235,7 +235,15 @@ public class MainActivity extends Activity {
                                     api.post("/rest/v1/conversation_members",members.getJSONObject(0),new SupabaseClient.Callback(){
                                         @Override public void success(JSONObject one){
                                             api.post("/rest/v1/conversation_members",memberOther,new SupabaseClient.Callback(){
-                                                @Override public void success(JSONObject two){runOnUiThread(()->openConversation(cid,name));}
+                                                @Override public void success(JSONObject two){
+                                                    try {
+                                                        JSONObject contact=new JSONObject();contact.put("user_id",userId);contact.put("contact_user_id",otherId);
+                                                        api.post("/rest/v1/contacts",contact,new SupabaseClient.Callback(){
+                                                            @Override public void success(JSONObject saved){runOnUiThread(()->openConversation(cid,name));}
+                                                            @Override public void failure(String ignored){runOnUiThread(()->openConversation(cid,name));}
+                                                        });
+                                                    }catch(Exception ignored){runOnUiThread(()->openConversation(cid,name));}
+                                                }
                                                 @Override public void failure(String error){runOnUiThread(()->toast("تعذرت إضافة الطرف الآخر: "+error));}
                                             });
                                         }
