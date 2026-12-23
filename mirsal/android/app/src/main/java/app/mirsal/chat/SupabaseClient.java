@@ -79,6 +79,50 @@ public final class SupabaseClient {
         return raw.isEmpty()?new JSONObject():new JSONObject(raw);
     }
 
+    public interface BytesCallback { void success(byte[] data); void failure(String message); }
+
+    public void upload(String objectPath,byte[] bytes,String mime,Callback cb) {
+        new Thread(() -> {
+            HttpURLConnection c=null;
+            try {
+                String encoded=android.net.Uri.encode(objectPath,"/");
+                c=(HttpURLConnection)new URL(URL_BASE+"/storage/v1/object/mirsal-media/"+encoded).openConnection();
+                c.setRequestMethod("POST");c.setConnectTimeout(20000);c.setReadTimeout(30000);
+                c.setRequestProperty("apikey",KEY);c.setRequestProperty("Authorization","Bearer "+token());
+                c.setRequestProperty("Content-Type",mime);c.setRequestProperty("x-upsert","false");c.setDoOutput(true);
+                try(OutputStream out=c.getOutputStream()){out.write(bytes);}
+                int status=c.getResponseCode();
+                InputStream in=status>=200&&status<300?c.getInputStream():c.getErrorStream();
+                StringBuilder response=new StringBuilder();
+                if(in!=null)try(BufferedReader reader=new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8))){
+                    String line;while((line=reader.readLine())!=null)response.append(line);
+                }
+                if(status<200||status>=300)throw new Exception(status+": "+response);
+                cb.success(response.length()==0?new JSONObject():new JSONObject(response.toString()));
+            }catch(Exception e){cb.failure(message(e));}
+            finally{if(c!=null)c.disconnect();}
+        }).start();
+    }
+
+    public void download(String objectPath,BytesCallback cb) {
+        new Thread(() -> {
+            HttpURLConnection c=null;
+            try {
+                String encoded=android.net.Uri.encode(objectPath,"/");
+                c=(HttpURLConnection)new URL(URL_BASE+"/storage/v1/object/authenticated/mirsal-media/"+encoded).openConnection();
+                c.setRequestMethod("GET");c.setConnectTimeout(20000);c.setReadTimeout(30000);
+                c.setRequestProperty("apikey",KEY);c.setRequestProperty("Authorization","Bearer "+token());
+                int status=c.getResponseCode();
+                if(status<200||status>=300)throw new Exception(status+": تعذر تنزيل المرفق");
+                try(InputStream in=c.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+                    byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+                    cb.success(out.toByteArray());
+                }
+            }catch(Exception e){cb.failure(message(e));}
+            finally{if(c!=null)c.disconnect();}
+        }).start();
+    }
+
     public void save(JSONObject data) throws Exception {
         context.getSharedPreferences(PREF,0).edit().putString("access",data.getString("access_token"))
             .putString("refresh",data.optString("refresh_token","")).apply();
