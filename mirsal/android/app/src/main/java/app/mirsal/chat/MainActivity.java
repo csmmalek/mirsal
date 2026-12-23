@@ -754,7 +754,9 @@ public class MainActivity extends Activity {
         }).show();
     }
     private String displayName(Uri uri) {
-        String name="attachment";try(android.database.Cursor cursor=getContentResolver().query(uri,null,null,null,null)){
+        String name=uri.getLastPathSegment()==null?"attachment":uri.getLastPathSegment();
+        if("file".equals(uri.getScheme())){java.io.File file=new java.io.File(uri.getPath());return file.getName();}
+        try(android.database.Cursor cursor=getContentResolver().query(uri,null,null,null,null)){
             if(cursor!=null&&cursor.moveToFirst()){int index=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(index>=0)name=cursor.getString(index);}
         }catch(Exception ignored){}return name;
     }
@@ -773,7 +775,7 @@ public class MainActivity extends Activity {
                     @Override public void success(JSONObject upload){try{
                         JSONObject payload=new JSONObject();payload.put("kind","file");payload.put("storage_path",path);payload.put("file_iv",encrypted.getString("iv"));payload.put("file_name",name);payload.put("mime",fileMime);
                         JSONObject outer=CryptoManager.encrypt(payload.toString(),activeConversationKey);
-                        JSONObject row=new JSONObject();row.put("conversation_id",activeConversationId);row.put("sender_id",userId);row.put("type","file");row.put("ciphertext",outer.getString("ciphertext"));row.put("iv",outer.getString("iv"));
+                        JSONObject row=new JSONObject();row.put("conversation_id",activeConversationId);row.put("sender_id",userId);row.put("type",fileMime.startsWith("audio/")?"audio":"file");row.put("ciphertext",outer.getString("ciphertext"));row.put("iv",outer.getString("iv"));
                         api.post("/rest/v1/messages",row,new SupabaseClient.Callback(){@Override public void success(JSONObject r){runOnUiThread(()->{toast("تم إرسال الملف مشفّراً");loadMessages(activeConversationId,currentMessagesView);});}@Override public void failure(String e){runOnUiThread(()->toast("تعذر إرسال الملف: "+e));}});
                     }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}}
                     @Override public void failure(String e){runOnUiThread(()->toast("تعذر رفع الملف: "+e));}
@@ -817,7 +819,7 @@ public class MainActivity extends Activity {
                                                     String json=CryptoManager.decrypt(m.getString("ciphertext"),m.getString("iv"),key);
                                                     JSONObject payload=new JSONObject(json);
                                                     if("file".equals(payload.optString("kind"))) {
-                                                        TextView file=label("ملف · "+payload.optString("file_name","مرفق")+"\nاضغط لتنزيل الملف المشفّر",14,MirsalTheme.text);
+                                                        String mime=payload.optString("mime","");TextView file=label((mime.startsWith("audio/")?"رسالة صوتية · ":"ملف · ")+payload.optString("file_name","مرفق")+"\nاضغط لتنزيل المرفق المشفّر",14,MirsalTheme.text);
                                                         file.setPadding(14,12,14,12);file.setBackground(bg(mine?0xFF176B5E:0xFF1D4052));
                                                         file.setOnLongClickListener(v->{showMessageActions(m,mine,key);return true;});
                                                         String path=payload.optString("storage_path"),iv=payload.optString("file_iv"),name=payload.optString("file_name","attachment"),mime=payload.optString("mime","application/octet-stream");
