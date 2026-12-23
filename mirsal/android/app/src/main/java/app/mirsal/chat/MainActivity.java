@@ -702,9 +702,12 @@ public class MainActivity extends Activity {
         Button back=makeButton();back.setText("رجوع");chatHeader.addView(back,new LinearLayout.LayoutParams(74,44));
         TextView chatTitle=label(title,18,MirsalTheme.text);chatTitle.setTypeface(null,Typeface.BOLD);chatTitle.setGravity(Gravity.CENTER);
         chatHeader.addView(chatTitle,new LinearLayout.LayoutParams(0,48,1));
-        Button info=makeButton();info.setText("معلومات");chatHeader.addView(info,new LinearLayout.LayoutParams(82,44));
+        Button voice=makeButton();voice.setText("صوت");voice.setEnabled(false);voice.setAlpha(0.45f);voice.setContentDescription("المكالمات الصوتية غير متاحة حتى اكتمال WebRTC وTURN");chatHeader.addView(voice,new LinearLayout.LayoutParams(54,44));
+        Button video=makeButton();video.setText("فيديو");video.setEnabled(false);video.setAlpha(0.45f);video.setContentDescription("المكالمات المرئية غير متاحة حتى اكتمال WebRTC وTURN");chatHeader.addView(video,new LinearLayout.LayoutParams(58,44));
+        Button info=makeButton();info.setText("معلومات");chatHeader.addView(info,new LinearLayout.LayoutParams(74,44));
         list.addView(chatHeader);back.setOnClickListener(v->{if(realtime!=null)realtime.close();activeConversationId="";loadConversations();});
         info.setOnClickListener(v->showConversationInfo(id,title));
+        TextView callNotice=label("المكالمات الصوتية والمرئية غير مفعّلة بعد",10,MirsalTheme.muted);callNotice.setGravity(Gravity.CENTER);list.addView(callNotice,new LinearLayout.LayoutParams(-1,22));
         LinearLayout messages=new LinearLayout(this);messages.setOrientation(1);messages.setPadding(10,12,10,12);messages.setBackground(chatWallpaper());currentMessagesView=messages;
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.addView(messages);
         list.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
