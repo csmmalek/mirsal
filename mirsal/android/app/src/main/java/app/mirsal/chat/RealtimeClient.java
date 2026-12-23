@@ -17,6 +17,7 @@ public final class RealtimeClient {
     private Listener listener;
     private int ref=1;
     private boolean closed=false;
+    private final Runnable heartbeat=new Runnable(){@Override public void run(){if(!closed&&socket!=null){try{JSONObject p=new JSONObject();JSONObject packet=new JSONObject();packet.put("topic","phoenix");packet.put("event","heartbeat");packet.put("payload",p);packet.put("ref",String.valueOf(ref++));packet.put("join_ref",JSONObject.NULL);socket.send(packet.toString());}catch(Exception ignored){}handler.postDelayed(this,25000);}}};
 
     public void connect(String conversationId,String accessToken,String uid,Listener callback) {
         close(); closed=false; token=accessToken;userId=uid;listener=callback;
@@ -35,6 +36,7 @@ public final class RealtimeClient {
                     config.put("postgres_changes",changes);config.put("private",false);
                     JSONObject payload=new JSONObject();payload.put("config",config);payload.put("access_token",token);
                     send("phx_join",payload);
+                    handler.removeCallbacks(heartbeat);handler.postDelayed(heartbeat,25000);
                     if(listener!=null)listener.onState("connected");
                 }catch(Exception e){if(listener!=null)listener.onState("join_error");}
             }
@@ -50,6 +52,7 @@ public final class RealtimeClient {
                 if(!closed&&listener!=null)listener.onState("disconnected");
             }
             @Override public void onClosed(WebSocket ws,int code,String reason) {
+                handler.removeCallbacks(heartbeat);
                 if(!closed&&listener!=null)listener.onState("closed");
             }
         });
@@ -64,7 +67,7 @@ public final class RealtimeClient {
         }catch(Exception ignored){}
     }
     public void close() {
-        closed=true;
+        closed=true;handler.removeCallbacks(heartbeat);
         if(socket!=null){try{socket.close(1000,"leave");}catch(Exception ignored){}socket=null;}
     }
 }
