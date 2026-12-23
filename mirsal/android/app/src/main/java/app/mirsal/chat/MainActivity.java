@@ -423,8 +423,17 @@ public class MainActivity extends Activity {
         settingAction("الدعم الفني",()->showSupport());
         if(isAdmin){settingHeading("الإدارة");settingAction("لوحة المطور والإدارة",()->showAdmin());}
         settingHeading("الجلسة");
-        settingAction("تسجيل الخروج",()->new AlertDialog.Builder(this).setTitle("تسجيل الخروج").setMessage("هل تريد إنهاء جلستك على هذا الجهاز؟").setNegativeButton("إلغاء",null).setPositiveButton("خروج",(d,w)->{if(realtime!=null)realtime.close();api.clear();privateJwk="";wrapKey=null;currentProfile=new JSONObject();signup=false;authScreen();}).show());
+        settingAction("تسجيل الخروج",()->new AlertDialog.Builder(this).setTitle("تسجيل الخروج").setMessage("هل تريد إنهاء جلستك على هذا الجهاز؟").setNegativeButton("إلغاء",null).setPositiveButton("خروج",(d,w)->{
+            if(realtime!=null)realtime.close();
+            api.signOut(new SupabaseClient.Callback(){
+                @Override public void success(JSONObject r){runOnUiThread(()->finishLogout());}
+                @Override public void failure(String e){runOnUiThread(()->{finishLogout();toast("تم إنهاء الجلسة محلياً؛ تعذر إبطال الرمز على الخادم.");});}
+            });
+        }).show());
         settingNote("حذف الحساب نهائياً غير متاح في نسخة Android الحالية؛ لن نعرض إجراءً شكلياً قد لا ينفّذ الحذف من خادم المصادقة.");
+    }
+    private void finishLogout() {
+        api.clear();privateJwk="";wrapKey=null;currentProfile=new JSONObject();isAdmin=false;verificationPending=false;signup=false;authScreen();
     }
     private void showProfile(String mail) {
         list.removeAllViews();TextView title=label("ملفي الشخصي",23,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
