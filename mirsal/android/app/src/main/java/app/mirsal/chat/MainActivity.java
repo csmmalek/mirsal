@@ -221,10 +221,10 @@ public class MainActivity extends Activity {
                                     JSONArray members=new JSONArray();
                                     members.put(member(cid,userId,a,userId));
                                     members.put(member(cid,otherId,b,userId));
-                                    JSONObject payload=new JSONObject();payload.put("rows",members);
+                                    JSONObject memberOther=members.getJSONObject(1);
                                     api.post("/rest/v1/conversation_members",members.getJSONObject(0),new SupabaseClient.Callback(){
                                         @Override public void success(JSONObject one){
-                                            api.post("/rest/v1/conversation_members",members.getJSONObject(1),new SupabaseClient.Callback(){
+                                            api.post("/rest/v1/conversation_members",memberOther,new SupabaseClient.Callback(){
                                                 @Override public void success(JSONObject two){runOnUiThread(()->openConversation(cid,name));}
                                                 @Override public void failure(String error){runOnUiThread(()->toast("تعذرت إضافة الطرف الآخر: "+error));}
                                             });
