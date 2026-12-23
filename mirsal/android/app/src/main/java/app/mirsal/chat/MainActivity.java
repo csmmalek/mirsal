@@ -15,6 +15,7 @@ import android.view.View;
 import android.widget.*;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.util.ArrayList;
 import javax.crypto.SecretKey;
 
 public class MainActivity extends Activity {
@@ -35,6 +36,7 @@ public class MainActivity extends Activity {
     private JSONObject currentProfile=new JSONObject();
     private String currentMail="",activeConversationTitle="",replyPrefix="";
     private EditText composer;
+    private final ArrayList<JSONObject> selectedGroupMembers=new ArrayList<>();
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state); api=new SupabaseClient(this);
@@ -385,31 +387,76 @@ public class MainActivity extends Activity {
                     list.addView(item,new LinearLayout.LayoutParams(-1,58));
                 }
             });}
-            @Override public void failure(String message){runOnUiThread(()->{list.removeAllViews();list.addView(label("تعذر تحميل المحادثات: "+message,14,0xFFFFB0A0));});}
-        });
-    }
-    private void showSearch() {
-        list.removeAllViews();EditText q=new EditText(this);q.setSingleLine(true);q.setHint("ابحث بالمعرّف أو اسم المستخدم");
-        list.addView(q);Button search=makeButton();search.setText("بحث");search.setAllCaps(false);list.addView(search);
-        styleButton(search,true);search.setOnClickListener(v->searchUsers(q.getText().toString().trim()));
+            @Override public void failure(String message){runOnUiThread(()->{list.    private void showSearch() {
+        list.removeAllViews();selectedGroupMembers.clear();
+        TextView title=label("جهات الاتصال",22,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
+        EditText q=inputForList("ابحث بالمعرّف أو اسم المستخدم","");q.setSingleLine(true);
+        Button search=makeButton();search.setText("بحث");styleButton(search,true);list.addView(search,new LinearLayout.LayoutParams(-1,48));
+        search.setOnClickListener(v->searchUsers(q.getText().toString().trim()));
+        settingNote("يمكنك بدء محادثة مباشرة أو اختيار عدة أشخاص لإنشاء مجموعة مشفّرة.");
     }
     private void searchUsers(String query) {
-        if(query.isEmpty()){toast("أدخل معرّف المستخدم");return;}
-        list.removeAllViews();list.addView(label("جاري البحث...",14,Color.WHITE));
-        String filter=query.matches("[0-9]{5}")?"uid=eq."+query:"handle=ilike."+query.replace(" ","");
+        if(query.isEmpty()){toast("أدخل معرّف المستخدم أو اسم المستخدم");return;}
+        list.removeAllViews();list.addView(label("جاري البحث...",14,MirsalTheme.text));
+        String filter=query.matches("[0-9]{5}")?"uid=eq."+query:"handle=ilike."+android.net.Uri.encode(query);
         api.get("/rest/v1/profiles?select=id,uid,handle,display_name,public_key&"+filter+"&limit=20",new SupabaseClient.Callback(){
             @Override public void success(JSONObject result){runOnUiThread(()->{
                 list.removeAllViews();JSONArray rows=result.optJSONArray("items");
-                if(rows==null||rows.length()==0){list.addView(label("لم يتم العثور على مستخدم.",15,0xFFB9D1DC));return;}
+                if(rows==null||rows.length()==0){list.addView(label("لم يتم العثور على مستخدم.",15,MirsalTheme.muted));return;}
                 for(int i=0;i<rows.length();i++){
                     JSONObject p=rows.optJSONObject(i);if(p==null||p.optString("id").equals(userId))continue;
-                    Button b=makeButton();styleButton(b,false);
-                    b.setText(p.optString("display_name")+"  ·  "+p.optString("uid"));
                     String id=p.optString("id"),name=p.optString("display_name"),pub=p.optJSONObject("public_key")==null?"{}":p.optJSONObject("public_key").toString();
-                    b.setOnClickListener(v->createDirect(id,name,pub));list.addView(b);
+                    LinearLayout row=new LinearLayout(MainActivity.this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,5,8,5);row.setBackground(bg(0xFF1D4052));
+                    LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,58);rowLp.bottomMargin=7;list.addView(row,rowLp);
+                    TextView user=label(name+"  ·  #"+p.optString("uid"),14,MirsalTheme.text);row.addView(user,new LinearLayout.LayoutParams(0,-2,1));
+                    Button direct=makeButton();direct.setText("محادثة");row.addView(direct,new LinearLayout.LayoutParams(92,44));direct.setOnClickListener(v->createDirect(id,name,pub));
+                    Button add=makeButton();add.setText("إضافة");row.addView(add,new LinearLayout.LayoutParams(82,44));
+                    add.setOnClickListener(v->{JSONObject found=null;for(JSONObject x:selectedGroupMembers)if(id.equals(x.optString("id")))found=x;
+                        if(found==null){try{JSONObject x=new JSONObject();x.put("id",id);x.put("name",name);x.put("public_key",pub);selectedGroupMembers.add(x);add.setText("تم");}catch(Exception ignored){}}
+                        else{selectedGroupMembers.remove(found);add.setText("إضافة");}
+                        toast("أعضاء المجموعة المختارون: "+selectedGroupMembers.size());
+                    });
                 }
+                Button group=makeButton();group.setText("إنشاء مجموعة بالأعضاء المختارين ("+selectedGroupMembers.size()+")");styleButton(group,true);list.addView(group,new LinearLayout.LayoutParams(-1,48));group.setOnClickListener(v->createGroupDialog());
             });}
             @Override public void failure(String message){runOnUiThread(()->toast(message));}
+        });
+    }
+    private void createGroupDialog() {
+        if(selectedGroupMembers.size()<2){toast("اختر عضوين على الأقل");return;}
+        EditText title=new EditText(this);title.setHint("اسم المجموعة");title.setSingleLine(true);
+        new AlertDialog.Builder(this).setTitle("مجموعة جديدة").setView(title).setNegativeButton("إلغاء",null).setPositiveButton("إنشاء",(d,w)->{
+            String name=title.getText().toString().trim();if(name.length()<2){toast("اسم المجموعة قصير");return;}
+            createGroup(name,new ArrayList<>(selectedGroupMembers));
+        }).show();
+    }
+    private void createGroup(String title,ArrayList<JSONObject> selected) {
+        try {
+            byte[] raw=CryptoManager.randomConversationKey();String cid=java.util.UUID.randomUUID().toString();
+            api.get("/rest/v1/profiles?select=public_key&id=eq."+userId,new SupabaseClient.Callback(){
+                @Override public void success(JSONObject meRows){try{
+                    String mePublic=meRows.getJSONArray("items").getJSONObject(0).getJSONObject("public_key").toString();
+                    JSONArray members=new JSONArray();JSONObject own=CryptoManager.wrapConversationKey(raw,privateJwk,mePublic);
+                    members.put(member(cid,userId,own,userId));
+                    for(JSONObject user:selected){JSONObject wrapped=CryptoManager.wrapConversationKey(raw,privateJwk,user.getString("public_key"));members.put(member(cid,user.getString("id"),wrapped,userId));}
+                    JSONObject conversation=new JSONObject();conversation.put("id",cid);conversation.put("type","group");conversation.put("title",title);conversation.put("created_by",userId);
+                    api.post("/rest/v1/conversations",conversation,new SupabaseClient.Callback(){
+                        @Override public void success(JSONObject created){insertGroupMember(cid,members,0,title);}
+                        @Override public void failure(String e){runOnUiThread(()->toast("تعذر إنشاء المجموعة: "+e));}
+                    });
+                }catch(Exception e){runOnUiThread(()->toast("تعذر تجهيز مفاتيح المجموعة: "+e.getMessage()));}}
+                @Override public void failure(String e){runOnUiThread(()->toast(e));}
+            });
+        }catch(Exception e){toast(e.getMessage());}
+    }
+    private void insertGroupMember(String cid,JSONArray members,int index,String title) {
+        if(index>=members.length()){runOnUiThread(()->{selectedGroupMembers.clear();openConversation(cid,title);});return;}
+        api.post("/rest/v1/conversation_members",members.optJSONObject(index),new SupabaseClient.Callback(){
+            @Override public void success(JSONObject r){insertGroupMember(cid,members,index+1,title);}
+            @Override public void failure(String e){api.delete("/rest/v1/conversations?id=eq."+cid,new SupabaseClient.Callback(){@Override public void success(JSONObject z){}@Override public void failure(String ignored){}});runOnUiThread(()->toast("لم تكتمل إضافة أعضاء المجموعة، أُلغي الإنشاء: "+e));}
+        });
+    }
+        @Override public void failure(String message){runOnUiThread(()->toast(message));}
         });
     }
     private void createDirect(String otherId,String name,String otherPublic) {
