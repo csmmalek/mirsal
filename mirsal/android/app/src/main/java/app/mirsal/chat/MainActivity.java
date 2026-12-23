@@ -594,7 +594,7 @@ public class MainActivity extends Activity {
                                 byte[] raw=CryptoManager.unwrapConversationKey(member.getString("wrapped_key"),member.getString("wrap_iv"),privateJwk,wrapper);
                                 javax.crypto.SecretKey key=new javax.crypto.spec.SecretKeySpec(raw,"AES");
                                 activeConversationKey=key;
-                                api.get("/rest/v1/messages?select=id,sender_id,type,ciphertext,iv,created_at&conversation_id=eq."+conversationId+"&order=created_at.asc&limit=100",new SupabaseClient.Callback(){
+                                api.get("/rest/v1/messages?select=id,sender_id,type,ciphertext,iv,status,edited_at,deleted_at,created_at&conversation_id=eq."+conversationId+"&order=created_at.asc&limit=100",new SupabaseClient.Callback(){
                                     @Override public void success(JSONObject messageRows) {
                                         runOnUiThread(()->{
                                             target.removeAllViews();JSONArray rows=messageRows.optJSONArray("items");
