@@ -1,7 +1,7 @@
 name: Mirsal Native Android CI
 on:
   push:
-    branches: [supabase-native-migration]
+    branches: [supabase-native-migration, fix/native-ui-layout]
     paths:
       - "mirsal/android/**"
       - ".github/workflows/mirsal-native-ci.yml"
