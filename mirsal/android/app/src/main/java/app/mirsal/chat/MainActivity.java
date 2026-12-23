@@ -610,7 +610,8 @@ public class MainActivity extends Activity {
     private void searchUsers(String query) {
         if(query.isEmpty()){toast("أدخل معرّف المستخدم أو اسم المستخدم");return;}
         list.removeAllViews();list.addView(label("جاري البحث...",14,MirsalTheme.text));
-        String filter=query.matches("[0-9]{5}")?"uid=eq."+query:"handle=ilike."+android.net.Uri.encode(query);
+        String normalized=query.replaceFirst("^@","").toLowerCase(java.util.Locale.ROOT);
+        String filter=normalized.matches("[0-9]{5}")?"uid=eq."+normalized:"handle=eq."+android.net.Uri.encode(normalized);
         api.get("/rest/v1/profiles?select=id,uid,handle,display_name,public_key,avatar_path&"+filter+"&limit=20",new SupabaseClient.Callback(){
             @Override public void success(JSONObject result){runOnUiThread(()->{
                 list.removeAllViews();JSONArray rows=result.optJSONArray("items");
