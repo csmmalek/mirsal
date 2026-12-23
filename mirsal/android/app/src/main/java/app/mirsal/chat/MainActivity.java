@@ -602,9 +602,12 @@ public class MainActivity extends Activity {
                                             for(int i=0;i<rows.length();i++){
                                                 JSONObject m=rows.optJSONObject(i);if(m==null)continue;
                                                 try {
+                                                    boolean mine=userId.equals(m.optString("sender_id"));
+                                                    if(!m.isNull("deleted_at")){
+                                                        TextView removed=label("تم حذف هذه الرسالة",12,MirsalTheme.muted);removed.setPadding(12,9,12,9);target.addView(removed);continue;
+                                                    }
                                                     String json=CryptoManager.decrypt(m.getString("ciphertext"),m.getString("iv"),key);
                                                     JSONObject payload=new JSONObject(json);
-                                                    boolean mine=userId.equals(m.optString("sender_id"));
                                                     if("image".equals(payload.optString("kind"))) {
                                                         TextView imageLabel=label((mine?"أنت: ":"الطرف الآخر: ")+"صورة — اضغط للعرض",14,Color.WHITE);
                                                         imageLabel.setPadding(14,12,14,12);imageLabel.setBackground(bg(mine?0xFF176B5E:0xFF1D4052));
@@ -626,8 +629,8 @@ public class MainActivity extends Activity {
                                                         }));
                                                         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=8;target.addView(imageLabel,p);
                                                     } else {
-                                                        String body=payload.optString("text","[مرفق]");
-                                                        TextView bubble=label((mine?"أنت: ":"الطرف الآخر: ")+body,15,Color.WHITE);
+                                                        String body=payload.optString("text","[مرفق]")+(m.isNull("edited_at")?"":"  ·  معدّلة");
+                                                        TextView bubble=label((mine?"أنت: ":"الطرف الآخر: ")+body,15,MirsalTheme.text);
                                                         bubble.setPadding(14,12,14,12);bubble.setBackground(bg(mine?0xFF176B5E:0xFF1D4052));
                                                         bubble.setGravity(mine?Gravity.RIGHT:Gravity.LEFT);
                                                         bubble.setOnLongClickListener(v->{showMessageActions(m,mine,key);return true;});
