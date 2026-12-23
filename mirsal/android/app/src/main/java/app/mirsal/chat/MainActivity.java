@@ -134,7 +134,9 @@ public class MainActivity extends Activity {
         toggle.setOnClickListener(v->{verificationPending=false;signup=!signup;authScreen();});
         resetPasswordButton.setOnClickListener(v->{
             String mail=email.getText().toString().trim().toLowerCase();if(!mail.contains("@")){toast("أدخل بريدك الإلكتروني أولاً");return;}
-            resetPasswordButton.setEnabled(false);api.resetPassword(mail,new SupabaseClient.Callback(){@Override public void success(JSONObject r){runOnUiThread(()->{resetPasswordButton.setEnabled(true);toast("إذا كان البريد مسجلاً فستصلك رسالة استعادة كلمة المرور");});}@Override public void failure(String e){runOnUiThread(()->{resetPasswordButton.setEnabled(true);toast("تعذر إرسال رسالة الاستعادة: "+e);});}});
+            new AlertDialog.Builder(this).setTitle("استعادة كلمة المرور").setMessage("تنبيه: تغيير كلمة المرور قد يمنع فتح نسخة مفتاح التشفير الحالية. إعادة تغليف المفتاح بعد الاستعادة لم تُفعّل بعد.").setNegativeButton("إلغاء",null).setPositiveButton("متابعة",(dialog,which)->{
+                resetPasswordButton.setEnabled(false);api.resetPassword(mail,new SupabaseClient.Callback(){@Override public void success(JSONObject r){runOnUiThread(()->{resetPasswordButton.setEnabled(true);toast("إذا كان البريد مسجلاً فستصلك رسالة استعادة كلمة المرور");});}@Override public void failure(String e){runOnUiThread(()->{resetPasswordButton.setEnabled(true);toast("تعذر إرسال رسالة الاستعادة: "+e);});}});
+            }).show();
         });
     }
     private EditText input(String hint,int type) {
