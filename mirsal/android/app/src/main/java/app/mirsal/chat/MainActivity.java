@@ -2,6 +2,10 @@ package app.mirsal.chat;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.BitmapFactory;
+import android.content.Intent;
+import android.net.Uri;
+import android.util.Base64;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -23,6 +27,8 @@ public class MainActivity extends Activity {
     private ProgressBar progress;
     private boolean signup=false;
     private String userId="", privateJwk="";
+    private String activeConversationId="";
+    private javax.crypto.SecretKey activeConversationKey;
     private SecretKey wrapKey;
 
     @Override public void onCreate(Bundle state) {
@@ -264,9 +270,13 @@ public class MainActivity extends Activity {
         EditText input=new EditText(this);input.setHint("اكتب رسالة");list.addView(input);
         LinearLayout actions=new LinearLayout(this);
         Button send=new Button(this);send.setText("إرسال");send.setAllCaps(false);
+        Button attach=new Button(this);attach.setText("صورة");attach.setAllCaps(false);
         Button refresh=new Button(this);refresh.setText("تحديث");refresh.setAllCaps(false);
         actions.addView(send,new LinearLayout.LayoutParams(0,50,1));
+        actions.addView(attach,new LinearLayout.LayoutParams(0,50,1));
         actions.addView(refresh,new LinearLayout.LayoutParams(0,50,1));list.addView(actions);
+        activeConversationId=id;
+        attach.setOnClickListener(v->{Intent pick=new Intent(Intent.ACTION_GET_CONTENT);pick.setType("image/*");startActivityForResult(Intent.createChooser(pick,"اختر صورة"),4102);});
         Button back=new Button(this);back.setText("رجوع للمحادثات");back.setAllCaps(false);
         back.setOnClickListener(v->{if(realtime!=null)realtime.close();loadConversations();});list.addView(back);
         send.setOnClickListener(v->{String value=input.getText().toString();if(!value.trim().isEmpty()){sendMessage(id,value);input.setText("");}});
@@ -285,6 +295,7 @@ public class MainActivity extends Activity {
                                 String wrapper=profileRows.getJSONArray("items").getJSONObject(0).getJSONObject("public_key").toString();
                                 byte[] raw=CryptoManager.unwrapConversationKey(member.getString("wrapped_key"),member.getString("wrap_iv"),privateJwk,wrapper);
                                 javax.crypto.SecretKey key=new javax.crypto.spec.SecretKeySpec(raw,"AES");
+                                activeConversationKey=key;
                                 api.get("/rest/v1/messages?select=id,sender_id,type,ciphertext,iv,created_at&conversation_id=eq."+conversationId+"&order=created_at.asc&limit=100",new SupabaseClient.Callback(){
                                     @Override public void success(JSONObject messageRows) {
                                         runOnUiThread(()->{
@@ -294,12 +305,33 @@ public class MainActivity extends Activity {
                                                 JSONObject m=rows.optJSONObject(i);if(m==null)continue;
                                                 try {
                                                     String json=CryptoManager.decrypt(m.getString("ciphertext"),m.getString("iv"),key);
-                                                    String body=new JSONObject(json).optString("text","[مرفق]");
+                                                    JSONObject payload=new JSONObject(json);
                                                     boolean mine=userId.equals(m.optString("sender_id"));
-                                                    TextView bubble=label((mine?"أنت: ":"الطرف الآخر: ")+body,15,Color.WHITE);
-                                                    bubble.setPadding(14,12,14,12);bubble.setBackground(bg(mine?0xFF176B5E:0xFF1D4052));
-                                                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=8;
-                                                    target.addView(bubble,p);
+                                                    if("image".equals(payload.optString("kind"))) {
+                                                        TextView imageLabel=label((mine?"أنت: ":"الطرف الآخر: ")+"صورة — اضغط للعرض",14,Color.WHITE);
+                                                        imageLabel.setPadding(14,12,14,12);imageLabel.setBackground(bg(mine?0xFF176B5E:0xFF1D4052));
+                                                        String objectPath=payload.getString("storage_path"),fileIv=payload.getString("file_iv");
+                                                        imageLabel.setOnClickListener(v->api.download(objectPath,new SupabaseClient.BytesCallback(){
+                                                            @Override public void success(byte[] encryptedBytes){
+                                                                try {
+                                                                    byte[] plain=CryptoManager.decryptBytes(encryptedBytes,fileIv,key);
+                                                                    runOnUiThread(()->{
+                                                                        android.widget.ImageView image=new android.widget.ImageView(MainActivity.this);
+                                                                        image.setImageBitmap(BitmapFactory.decodeByteArray(plain,0,plain.length));
+                                                                        image.setAdjustViewBounds(true);image.setMaxHeight(520);
+                                                                        target.addView(image,new LinearLayout.LayoutParams(-1,-2));
+                                                                    });
+                                                                }catch(Exception e){runOnUiThread(()->toast("تعذر فك الصورة"));}
+                                                            }
+                                                            @Override public void failure(String error){runOnUiThread(()->toast(error));}
+                                                        }));
+                                                        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=8;target.addView(imageLabel,p);
+                                                    } else {
+                                                        String body=payload.optString("text","[مرفق]");
+                                                        TextView bubble=label((mine?"أنت: ":"الطرف الآخر: ")+body,15,Color.WHITE);
+                                                        bubble.setPadding(14,12,14,12);bubble.setBackground(bg(mine?0xFF176B5E:0xFF1D4052));
+                                                        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=8;target.addView(bubble,p);
+                                                    }
                                                 }catch(Exception ignored){}
                                             }
                                         });
@@ -346,6 +378,41 @@ public class MainActivity extends Activity {
             });
         }catch(Exception e){toast(e.getMessage());}
     }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode!=4102||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+        if(activeConversationKey==null||activeConversationId.isEmpty()){toast("افتح المحادثة أولاً");return;}
+        Uri uri=data.getData();
+        new Thread(()->{
+            try {
+                java.io.InputStream in=getContentResolver().openInputStream(uri);
+                if(in==null)throw new Exception("تعذر قراءة الصورة");
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1){out.write(buffer,0,n);if(out.size()>15*1024*1024)throw new Exception("حجم الصورة أكبر من 15 MB");}
+                in.close();byte[] original=out.toByteArray();
+                JSONObject encrypted=CryptoManager.encryptBytes(original,activeConversationKey);
+                byte[] cipherBytes=Base64.decode(encrypted.getString("ciphertext"),Base64.NO_WRAP);
+                String path=activeConversationId+"/"+userId+"/"+java.util.UUID.randomUUID().toString()+".enc";
+                api.upload(path,cipherBytes,"application/octet-stream",new SupabaseClient.Callback(){
+                    @Override public void success(JSONObject response){
+                        try {
+                            JSONObject payload=new JSONObject();payload.put("kind","image");payload.put("storage_path",path);
+                            payload.put("file_iv",encrypted.getString("iv"));payload.put("file_name","image");
+                            JSONObject outer=CryptoManager.encrypt(payload.toString(),activeConversationKey);
+                            JSONObject row=new JSONObject();row.put("conversation_id",activeConversationId);row.put("sender_id",userId);
+                            row.put("type","image");row.put("ciphertext",outer.getString("ciphertext"));row.put("iv",outer.getString("iv"));
+                            api.post("/rest/v1/messages",row,new SupabaseClient.Callback(){
+                                @Override public void success(JSONObject saved){runOnUiThread(()->toast("تم إرسال الصورة المشفّرة."));}
+                                @Override public void failure(String error){runOnUiThread(()->toast("تعذر إرسال الصورة: "+error));}
+                            });
+                        }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}
+                    }
+                    @Override public void failure(String error){runOnUiThread(()->toast("تعذر رفع الصورة: "+error));}
+                });
+            }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}
+        }).start();
+    }
+
     private void showNotifications() {
         list.removeAllViews();list.addView(label("الإشعارات",20,Color.WHITE));
         api.get("/rest/v1/notifications?select=id,title,body,is_read,created_at&user_id=eq."+userId+"&order=created_at.desc&limit=50",new SupabaseClient.Callback(){
