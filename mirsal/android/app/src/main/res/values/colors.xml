@@ -1,0 +1,6 @@
+<resources>
+    <color name="mirsal_window_background">#0F0B1F</color>
+    <color name="mirsal_status_bar">#0F0B1F</color>
+    <color name="mirsal_navigation_bar">#0F0B1F</color>
+    <color name="mirsal_accent">#5D14DB</color>
+</resources>
