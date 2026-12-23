@@ -655,49 +655,22 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast(e.getMessage());}
     }
     private void createDirect(String otherId,String name,String otherPublic) {
-        try {
-            byte[] raw=CryptoManager.randomConversationKey();
-            JSONObject self=CryptoManager.newIdentity();
-            // Use the account's stored private identity and fetch the caller's public key.
+        try{
+            byte[] raw=CryptoManager.randomConversationKey();String cid=java.util.UUID.randomUUID().toString();
             api.get("/rest/v1/profiles?select=public_key&id=eq."+userId,new SupabaseClient.Callback(){
-                @Override public void success(JSONObject result){
-                    try {
-                        JSONObject me=result.getJSONArray("items").getJSONObject(0).getJSONObject("public_key");
-                        JSONObject a=CryptoManager.wrapConversationKey(raw,privateJwk,me.toString());
-                        JSONObject b=CryptoManager.wrapConversationKey(raw,privateJwk,otherPublic);
-                        String conversationId=java.util.UUID.randomUUID().toString();
-                        JSONObject conversation=new JSONObject();conversation.put("id",conversationId);conversation.put("type","direct");conversation.put("title",name);conversation.put("created_by",userId);
-                        api.post("/rest/v1/conversations",conversation,new SupabaseClient.Callback(){
-                            @Override public void success(JSONObject created){
-                                try {
-                                    String cid=conversationId;
-                                    JSONArray members=new JSONArray();
-                                    members.put(member(cid,userId,a,userId));
-                                    members.put(member(cid,otherId,b,userId));
-                                    JSONObject memberOther=members.getJSONObject(1);
-                                    api.post("/rest/v1/conversation_members",members.getJSONObject(0),new SupabaseClient.Callback(){
-                                        @Override public void success(JSONObject one){
-                                            api.post("/rest/v1/conversation_members",memberOther,new SupabaseClient.Callback(){
-                                                @Override public void success(JSONObject two){
-                                                    try {
-                                                        JSONObject contact=new JSONObject();contact.put("user_id",userId);contact.put("contact_user_id",otherId);
-                                                        api.post("/rest/v1/contacts",contact,new SupabaseClient.Callback(){
-                                                            @Override public void success(JSONObject saved){runOnUiThread(()->openConversation(cid,name));}
-                                                            @Override public void failure(String ignored){runOnUiThread(()->openConversation(cid,name));}
-                                                        });
-                                                    }catch(Exception ignored){runOnUiThread(()->openConversation(cid,name));}
-                                                }
-                                                @Override public void failure(String error){runOnUiThread(()->toast("تعذرت إضافة الطرف الآخر: "+error));}
-                                            });
-                                        }
-                                        @Override public void failure(String error){runOnUiThread(()->toast("تعذرت إضافة المحادثة: "+error));}
-                                    });
-                                }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}
-                            }
-                            @Override public void failure(String error){runOnUiThread(()->toast("تعذر إنشاء المحادثة: "+error));}
-                        });
-                    }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}
-                }
+                @Override public void success(JSONObject result){try{
+                    JSONObject me=result.getJSONArray("items").getJSONObject(0).getJSONObject("public_key");
+                    JSONObject own=CryptoManager.wrapConversationKey(raw,privateJwk,me.toString());
+                    JSONObject other=CryptoManager.wrapConversationKey(raw,privateJwk,otherPublic);
+                    JSONArray members=new JSONArray();
+                    members.put(new JSONObject().put("user_id",userId).put("wrapped_key",own.getString("ciphertext")).put("wrap_iv",own.getString("iv")));
+                    members.put(new JSONObject().put("user_id",otherId).put("wrapped_key",other.getString("ciphertext")).put("wrap_iv",other.getString("iv")));
+                    JSONObject body=new JSONObject();body.put("p_id",cid);body.put("p_title",name);body.put("p_members",members);
+                    api.rpc("create_direct",body,new SupabaseClient.Callback(){
+                        @Override public void success(JSONObject created){try{JSONObject contact=new JSONObject();contact.put("user_id",userId);contact.put("contact_user_id",otherId);api.post("/rest/v1/contacts",contact,new SupabaseClient.Callback(){@Override public void success(JSONObject saved){runOnUiThread(()->openConversation(cid,name));}@Override public void failure(String ignored){runOnUiThread(()->openConversation(cid,name));}});}catch(Exception ignored){runOnUiThread(()->openConversation(cid,name));}}
+                        @Override public void failure(String error){runOnUiThread(()->toast("تعذر إنشاء المحادثة: "+error));}
+                    });
+                }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}}
                 @Override public void failure(String error){runOnUiThread(()->toast(error));}
             });
         }catch(Exception e){toast(e.getMessage());}
