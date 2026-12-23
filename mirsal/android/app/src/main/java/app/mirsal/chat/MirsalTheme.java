@@ -7,8 +7,13 @@ final class MirsalTheme {
     static int accent=0xFF5D14DB,accentDark=0xFF4D11B6,accentLight=0xFFC4B5FD;
     static int text=0xFFF7F5FF,muted=0xFFAAA6BE,stroke=0xFF38334E;
     private static String current="neon";
+    static String buttonStyle="glass";
+    static int fontScale=0;
     private MirsalTheme(){}
-    static void load(Context c){apply(c.getSharedPreferences("mirsal_ui",Context.MODE_PRIVATE).getString("theme","neon"));}
+    static void load(Context c){
+        android.content.SharedPreferences p=c.getSharedPreferences("mirsal_ui",Context.MODE_PRIVATE);
+        apply(p.getString("theme","neon"));buttonStyle=p.getString("button_style","glass");fontScale=p.getInt("font_scale",0);
+    }
     static String currentName(){return current;}
     static String[] names(){return new String[]{"neon","sky","nature","night","pink","gold","pearl"};}
     static String displayName(String id){
@@ -24,6 +29,8 @@ final class MirsalTheme {
         return 0xFF5D14DB;
     }
     static void select(Context c,String n){c.getSharedPreferences("mirsal_ui",Context.MODE_PRIVATE).edit().putString("theme",n).apply();apply(n);}
+    static void selectButtonStyle(Context c,String s){buttonStyle=s;c.getSharedPreferences("mirsal_ui",Context.MODE_PRIVATE).edit().putString("button_style",s).apply();}
+    static void selectFontScale(Context c,int s){fontScale=s;c.getSharedPreferences("mirsal_ui",Context.MODE_PRIVATE).edit().putInt("font_scale",s).apply();}
     private static void apply(String n){
         current=n;
         if("sky".equals(n)){background=0xFF08101F;surface=0xFF0E1A33;surfaceAlt=0xFF14244A;accent=0xFF1267DE;accentDark=0xFF0F55B8;accentLight=0xFFBFDBFE;text=0xFFF3F7FF;muted=0xFF9DB1CF;stroke=0xFF263B62;}
