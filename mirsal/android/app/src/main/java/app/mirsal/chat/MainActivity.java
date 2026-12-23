@@ -180,10 +180,11 @@ public class MainActivity extends Activity {
         root.addView(header);root.addView(label(mail,13,MirsalTheme.muted));
         LinearLayout tabs=new LinearLayout(this);tabs.setPadding(0,14,0,14);
         addTab(tabs,"المحادثات",()->loadConversations());addTab(tabs,"جهات الاتصال",()->showSearch());
-        addTab(tabs,"الإشعارات",()->showNotifications());addTab(tabs,"الحالات",()->showStatuses());root.addView(tabs);
+        addTab(tabs,"الإشعارات",()->showNotifications());addTab(tabs,"الحالات",()->showStatuses());
         list=new LinearLayout(this);list.setOrientation(1);list.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         ScrollView scroll=new ScrollView(this);scroll.addView(list);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        tabs.setBackground(bg(0xFF1D4052));root.addView(tabs,new LinearLayout.LayoutParams(-1,58));
         Button logout=makeButton();logout.setText("تسجيل الخروج");styleButton(logout,false);
         logout.setOnClickListener(v->{if(realtime!=null)realtime.close();api.clear();privateJwk="";wrapKey=null;signup=false;authScreen();});root.addView(logout);
         loadConversations();
