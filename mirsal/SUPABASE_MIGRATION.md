@@ -16,7 +16,7 @@ Implemented in this migration branch:
 - Native Arabic login and registration, Supabase Auth, sign-up profile metadata, email OTP verification, and password recovery email request.
 - Profile bootstrap, device-side P-256 ECDH identity keys, password-derived AES-GCM private-key backup, ECDH/HKDF conversation-key wrapping, and AES-256-GCM message encryption.
 - Native chat list, user search, direct chats, encrypted group creation, conversation info, realtime message subscriptions, reply shortcut, message editing/deletion/reporting, unread counters, and in-app notifications.
-- Encrypted image messages through the private `mirsal-media` bucket.
+- Encrypted image and generic file messages, plus recorded audio attachments, through the private `mirsal-media` bucket.
 - Text and image statuses, privacy control, status viewer and deletion through a separate private `mirsal-statuses` bucket.
 - Profile name/handle/bio editing and private avatar storage, blocked-user management, device-session registration/list/revocation, support tickets, notification history, and logout.
 - Admin-only console for report moderation, support replies, app settings and audit history; admin identity is enforced by Supabase RLS.
