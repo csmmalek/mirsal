@@ -945,17 +945,23 @@ public class MainActivity extends Activity {
         String id=status.optString("id");boolean mine=userId.equals(status.optString("user_id"));
         if("image".equals(status.optString("type"))&&!status.optString("image_path").isEmpty()){
             api.downloadStatus(status.optString("image_path"),new SupabaseClient.BytesCallback(){
-                @Override public void success(byte[] bytes){runOnUiThread(()->{android.widget.ImageView image=new android.widget.ImageView(MainActivity.this);image.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));image.setAdjustViewBounds(true);new AlertDialog.Builder(MainActivity.this).setView(image).setPositiveButton("إغلاق",null).setNegativeButton(mine?"حذف الحالة":"إبلاغ",(d,w)->{if(mine)deleteStatus(id);else toast("يمكنك الإبلاغ عن محتوى غير مناسب من خلال الدعم الفني");}).show();});}
+                @Override public void success(byte[] bytes){runOnUiThread(()->{android.widget.ImageView image=new android.widget.ImageView(MainActivity.this);image.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));image.setAdjustViewBounds(true);AlertDialog.Builder dialog=new AlertDialog.Builder(MainActivity.this).setView(image).setPositiveButton("إغلاق",null).setNegativeButton(mine?"حذف الحالة":"إبلاغ",(d,w)->{if(mine)deleteStatus(id);else toast("يمكنك الإبلاغ عن محتوى غير مناسب من خلال الدعم الفني");});if(mine)dialog.setNeutralButton("المشاهدات",(d,w)->showStatusViewers(id));dialog.show();});}
                 @Override public void failure(String e){runOnUiThread(()->toast("تعذر عرض صورة الحالة: "+e));}
             });
         }else{
             TextView body=label(status.optString("text"),20,MirsalTheme.text);body.setGravity(Gravity.CENTER);body.setPadding(24,50,24,50);
             try{body.setBackgroundColor(android.graphics.Color.parseColor(status.optString("bg","#5D14DB")));}catch(Exception ignored){}
             AlertDialog.Builder dialog=new AlertDialog.Builder(this).setView(body).setPositiveButton("إغلاق",null);
-            if(mine)dialog.setNegativeButton("حذف الحالة",(d,w)->deleteStatus(id));
+            if(mine){dialog.setNegativeButton("حذف الحالة",(d,w)->deleteStatus(id));dialog.setNeutralButton("المشاهدات",(d,w)->showStatusViewers(id));}
             dialog.show();
         }
         if(!mine)try{JSONObject view=new JSONObject();view.put("status_id",id);view.put("viewer_id",userId);api.post("/rest/v1/status_views",view,new SupabaseClient.Callback(){@Override public void success(JSONObject r){}@Override public void failure(String ignored){}});}catch(Exception ignored){}
+    }
+    private void showStatusViewers(String id) {
+        api.get("/rest/v1/status_views?select=viewer_id,viewed_at,profiles(display_name,uid)&status_id=eq."+id+"&order=viewed_at.desc",new SupabaseClient.Callback(){
+            @Override public void success(JSONObject r){runOnUiThread(()->{StringBuilder text=new StringBuilder("مشاهدو الحالة");JSONArray rows=r.optJSONArray("items");if(rows==null||rows.length()==0)text.append("\nلم يشاهدها أحد بعد.");else for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null)continue;JSONObject p=row.optJSONObject("profiles");text.append("\n• ").append(p==null?"مستخدم":p.optString("display_name","مستخدم")).append("  #").append(p==null?"":p.optString("uid",""));}new AlertDialog.Builder(MainActivity.this).setTitle("مشاهدو الحالة").setMessage(text.toString()).setPositiveButton("إغلاق",null).show();});}
+            @Override public void failure(String e){runOnUiThread(()->toast("تعذر تحميل المشاهدات: "+e));}
+        });
     }
     private void deleteStatus(String id) {
         new AlertDialog.Builder(this).setTitle("حذف الحالة").setMessage("هل تريد حذف هذه الحالة؟").setNegativeButton("إلغاء",null).setPositiveButton("حذف",(d,w)->{
