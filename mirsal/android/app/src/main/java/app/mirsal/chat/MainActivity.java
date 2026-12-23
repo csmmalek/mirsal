@@ -49,6 +49,12 @@ public class MainActivity extends Activity {
     private void applySystemColors() {
         getWindow().setStatusBarColor(MirsalTheme.background);
         getWindow().setNavigationBarColor(MirsalTheme.background);
+        int flags=0;
+        if("light".equals(MirsalTheme.mode)||("auto".equals(MirsalTheme.mode)&&"pearl".equals(MirsalTheme.currentName()))){
+            if(android.os.Build.VERSION.SDK_INT>=23)flags|=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if(android.os.Build.VERSION.SDK_INT>=26)flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        getWindow().getDecorView().setSystemUiVisibility(flags);
     }
     @Override protected void onResume(){super.onResume();isForeground=true;}
     @Override protected void onPause(){isForeground=false;super.onPause();}
@@ -73,8 +79,9 @@ public class MainActivity extends Activity {
         b.setTextColor(primary?Color.WHITE:MirsalTheme.text);b.setPadding(16,8,16,8);
         if("outline".equals(MirsalTheme.buttonStyle)){
             GradientDrawable outline=new GradientDrawable();outline.setColor(Color.TRANSPARENT);outline.setCornerRadius(18);outline.setStroke(2,primary?MirsalTheme.accent:MirsalTheme.stroke);b.setBackground(outline);b.setTextColor(primary?MirsalTheme.accent:MirsalTheme.text);
-        }else if("solid".equals(MirsalTheme.buttonStyle)){b.setBackground(bg(primary?0xFF159B82:0xFF1D4052));}
-        else{b.setBackground(bg(primary?0xFF159B82:0xFF1D4052));}
+        }else if("solid".equals(MirsalTheme.buttonStyle)){
+            GradientDrawable solid=new GradientDrawable();solid.setColor(primary?MirsalTheme.accent:MirsalTheme.surfaceAlt);solid.setCornerRadius(18);b.setBackground(solid);
+        }else{b.setBackground(bg(primary?0xFF159B82:0xFF1D4052));}
         if(android.os.Build.VERSION.SDK_INT>=21)b.setElevation("glass".equals(MirsalTheme.buttonStyle)?3:0);
     }
     private Button makeButton() {Button b=new Button(this);styleButton(b,false);return b;}
@@ -413,10 +420,18 @@ public class MainActivity extends Activity {
                     JSONObject row=rows.optJSONObject(i),conv=row==null?null:row.optJSONObject("conversations");
                     if(conv==null)continue;
                     String id=conv.optString("id"),title=conv.optString("title","محادثة");
-                    Button item=makeButton();styleButton(item,false);item.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-                    item.setText(title+"    "+(row.optInt("unread_count")>0?"("+row.optInt("unread_count")+")":""));
+                    LinearLayout item=new LinearLayout(MainActivity.this);item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(12,8,12,8);item.setBackground(bg(0xFF1D4052));
+                    LinearLayout.LayoutParams itemLp=new LinearLayout.LayoutParams(-1,72);itemLp.bottomMargin=8;list.addView(item,itemLp);
+                    TextView avatar=label(title.isEmpty()?"م":title.substring(0,1),20,Color.WHITE);avatar.setGravity(Gravity.CENTER);
+                    GradientDrawable avatarBg=new GradientDrawable();avatarBg.setColor(MirsalTheme.accentDark);avatarBg.setShape(GradientDrawable.OVAL);avatar.setBackground(avatarBg);
+                    item.addView(avatar,new LinearLayout.LayoutParams(48,48));
+                    LinearLayout details=new LinearLayout(MainActivity.this);details.setOrientation(1);details.setPadding(12,0,10,0);
+                    item.addView(details,new LinearLayout.LayoutParams(0,-2,1));
+                    TextView name=label(title,15,MirsalTheme.text);name.setTypeface(null,Typeface.BOLD);details.addView(name);
+                    String time=row.optString("last_message_at","");TextView last=label(time.isEmpty()?"ابدأ محادثة جديدة":"آخر نشاط · "+time,11,MirsalTheme.muted);details.addView(last);
+                    int unread=row.optInt("unread_count");
+                    if(unread>0){TextView badge=label(unread>99?"99+":String.valueOf(unread),12,Color.WHITE);badge.setGravity(Gravity.CENTER);GradientDrawable badgeBg=new GradientDrawable();badgeBg.setColor(MirsalTheme.accent);badgeBg.setCornerRadius(40);badge.setBackground(badgeBg);item.addView(badge,new LinearLayout.LayoutParams(34,34));}
                     item.setOnClickListener(v->openConversation(id,title));
-                    list.addView(item,new LinearLayout.LayoutParams(-1,58));
                 }
             });}
             @Override public void failure(String message){runOnUiThread(()->{list.    private void showSearch() {
