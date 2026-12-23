@@ -55,13 +55,17 @@ public class MainActivity extends Activity {
     private TextView label(String value,int size,int color) {
         TextView t=new TextView(this);t.setText(value);t.setTextSize(size);
         t.setTextColor(color==Color.WHITE?MirsalTheme.text:((color==0xFF9DB5C1||color==0xFFB9D1DC)?MirsalTheme.muted:color));
+        if(MirsalTheme.fontScale==0)t.setTextSize(size*0.92f);else if(MirsalTheme.fontScale==2)t.setTextSize(size*1.12f);
         return t;
     }
     private void styleButton(Button b,boolean primary) {
         b.setAllCaps(false);b.setTextSize(14);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         b.setTextColor(primary?Color.WHITE:MirsalTheme.text);b.setPadding(16,8,16,8);
-        b.setBackground(bg(primary?0xFF159B82:0xFF1D4052));
-        if(android.os.Build.VERSION.SDK_INT>=21)b.setElevation(2);
+        if("outline".equals(MirsalTheme.buttonStyle)){
+            GradientDrawable outline=new GradientDrawable();outline.setColor(Color.TRANSPARENT);outline.setCornerRadius(18);outline.setStroke(2,primary?MirsalTheme.accent:MirsalTheme.stroke);b.setBackground(outline);b.setTextColor(primary?MirsalTheme.accent:MirsalTheme.text);
+        }else if("solid".equals(MirsalTheme.buttonStyle)){b.setBackground(bg(primary?0xFF159B82:0xFF1D4052));}
+        else{b.setBackground(bg(primary?0xFF159B82:0xFF1D4052));}
+        if(android.os.Build.VERSION.SDK_INT>=21)b.setElevation("glass".equals(MirsalTheme.buttonStyle)?3:0);
     }
     private Button makeButton() {Button b=new Button(this);styleButton(b,false);return b;}
     private void authScreen() {
@@ -208,6 +212,16 @@ public class MainActivity extends Activity {
             TextView state=label(name.equals(MirsalTheme.currentName())?"مفعّل":"اختيار",12,name.equals(MirsalTheme.currentName())?MirsalTheme.accentLight:MirsalTheme.muted);card.addView(state);
             card.setOnClickListener(v->{MirsalTheme.select(this,chosen);applySystemColors();home(mail);});
         }
+        TextView buttonSection=label("نمط الأزرار",18,Color.WHITE);buttonSection.setTypeface(null,Typeface.BOLD);
+        LinearLayout.LayoutParams bsLp=new LinearLayout.LayoutParams(-1,-2);bsLp.topMargin=14;bsLp.bottomMargin=8;list.addView(buttonSection,bsLp);
+        LinearLayout buttonChoices=new LinearLayout(this);list.addView(buttonChoices,new LinearLayout.LayoutParams(-1,48));
+        String[] styles={"glass","solid","outline"};String[] styleLabels={"زجاجي","ممتلئ","إطار"};
+        for(int i=0;i<styles.length;i++){final String style=styles[i];Button choice=makeButton();choice.setText(styleLabels[i]);if(style.equals(MirsalTheme.buttonStyle))styleButton(choice,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(3,0,3,0);buttonChoices.addView(choice,p);choice.setOnClickListener(v->{MirsalTheme.selectButtonStyle(this,style);showSettings(mail);});}
+        TextView fontSection=label("حجم الخط",18,Color.WHITE);fontSection.setTypeface(null,Typeface.BOLD);
+        LinearLayout.LayoutParams fsLp=new LinearLayout.LayoutParams(-1,-2);fsLp.topMargin=14;fsLp.bottomMargin=8;list.addView(fontSection,fsLp);
+        LinearLayout fontChoices=new LinearLayout(this);list.addView(fontChoices,new LinearLayout.LayoutParams(-1,48));
+        String[] fontLabels={"صغير","متوسط","كبير"};
+        for(int i=0;i<fontLabels.length;i++){final int scale=i;Button choice=makeButton();choice.setText(fontLabels[i]);if(scale==MirsalTheme.fontScale)styleButton(choice,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(3,0,3,0);fontChoices.addView(choice,p);choice.setOnClickListener(v->{MirsalTheme.selectFontScale(this,scale);showSettings(mail);});}
         TextView section=label("الحساب",18,Color.WHITE);section.setTypeface(null,Typeface.BOLD);
         LinearLayout.LayoutParams secLp=new LinearLayout.LayoutParams(-1,-2);secLp.topMargin=14;secLp.bottomMargin=8;list.addView(section,secLp);
         Button logout=makeButton();logout.setText("تسجيل الخروج");styleButton(logout,false);list.addView(logout,new LinearLayout.LayoutParams(-1,50));
