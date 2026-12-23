@@ -11,6 +11,7 @@ import android.widget.*;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
+    public static volatile boolean isForeground = false;
     private SupabaseClient api;
     private LinearLayout root;
     private EditText email, password;
@@ -84,6 +85,9 @@ public class MainActivity extends Activity {
             }
         });
     }
+    @Override protected void onResume() { super.onResume(); isForeground = true; }
+    @Override protected void onPause() { isForeground = false; super.onPause(); }
+
     private void home(String mail) {
         root = new LinearLayout(this); root.setOrientation(1); root.setPadding(22,30,22,20);
         root.setBackgroundColor(0xFF102B3A); setContentView(root);
