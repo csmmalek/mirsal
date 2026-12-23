@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
     }
     private void loadConversations() {
         if(list==null)return;list.removeAllViews();list.addView(label("جاري تحميل المحادثات...",15,0xFFB9D1DC));
-        api.get("/rest/v1/conversation_members?select=conversation_id,unread_count,conversations(id,title,type,updated_at)&user_id=eq."+userId+"&order=joined_at.desc",new SupabaseClient.Callback(){
+        api.get("/rest/v1/conversation_members?select=conversation_id,unread_count,last_message_at,conversations(id,title,type,updated_at)&user_id=eq."+userId+"&order=last_message_at.desc",new SupabaseClient.Callback(){
             @Override public void success(JSONObject result){runOnUiThread(()->{
                 list.removeAllViews();JSONArray rows=result.optJSONArray("items");
                 if(rows==null||rows.length()==0){list.addView(label("لا توجد محادثات بعد. ابدأ محادثة من جهات الاتصال.",15,0xFFB9D1DC));return;}
