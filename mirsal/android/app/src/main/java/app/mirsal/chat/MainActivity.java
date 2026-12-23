@@ -15,6 +15,8 @@ import javax.crypto.SecretKey;
 public class MainActivity extends Activity {
     public static volatile boolean isForeground=false;
     private SupabaseClient api;
+    private RealtimeClient realtime;
+    private LinearLayout currentMessagesView;
     private LinearLayout root, list;
     private EditText email,password;
     private Button submit,toggle;
@@ -151,7 +153,7 @@ public class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.addView(list);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         Button logout=new Button(this);logout.setText("تسجيل الخروج");logout.setAllCaps(false);
-        logout.setOnClickListener(v->{api.clear();privateJwk="";wrapKey=null;signup=false;authScreen();});root.addView(logout);
+        logout.setOnClickListener(v->{if(realtime!=null)realtime.close();api.clear();privateJwk="";wrapKey=null;signup=false;authScreen();});root.addView(logout);
         loadConversations();
     }
     private void addTab(LinearLayout parent,String name,Runnable action) {
@@ -247,8 +249,14 @@ public class MainActivity extends Activity {
         o.put("wrapped_key",wrapped.getString("ciphertext"));o.put("wrap_iv",wrapped.getString("iv"));o.put("wrapped_by",by);return o;
     }
     private void openConversation(String id,String title) {
+        if(realtime!=null)realtime.close();
+        realtime=new RealtimeClient();
+        realtime.connect(id,api.token(),userId,new RealtimeClient.Listener(){
+            @Override public void onChange(){runOnUiThread(()->{if(currentMessagesView!=null)loadMessages(id,currentMessagesView);});}
+            @Override public void onState(String state){}
+        });
         list.removeAllViews();list.addView(label(title,20,Color.WHITE));
-        LinearLayout messages=new LinearLayout(this);messages.setOrientation(1);
+        LinearLayout messages=new LinearLayout(this);messages.setOrientation(1);currentMessagesView=messages;
         ScrollView scroll=new ScrollView(this);scroll.addView(messages);
         list.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         EditText input=new EditText(this);input.setHint("اكتب رسالة");list.addView(input);
@@ -258,7 +266,7 @@ public class MainActivity extends Activity {
         actions.addView(send,new LinearLayout.LayoutParams(0,50,1));
         actions.addView(refresh,new LinearLayout.LayoutParams(0,50,1));list.addView(actions);
         Button back=new Button(this);back.setText("رجوع للمحادثات");back.setAllCaps(false);
-        back.setOnClickListener(v->loadConversations());list.addView(back);
+        back.setOnClickListener(v->{if(realtime!=null)realtime.close();loadConversations();});list.addView(back);
         send.setOnClickListener(v->{String value=input.getText().toString();if(!value.trim().isEmpty()){sendMessage(id,value);input.setText("");}});
         refresh.setOnClickListener(v->loadMessages(id,messages));
         loadMessages(id,messages);
