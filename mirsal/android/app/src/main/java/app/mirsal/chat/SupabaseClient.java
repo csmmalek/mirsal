@@ -114,6 +114,12 @@ public final class SupabaseClient {
         }).start();
     }
 
+    public void uploadAvatar(String objectPath,byte[] bytes,String mime,Callback cb) {
+        transferObject("POST","mirsal-avatars",objectPath,bytes,mime,cb,null);
+    }
+    public void downloadAvatar(String objectPath,BytesCallback cb) {
+        transferObject("GET","mirsal-avatars",objectPath,null,null,null,cb);
+    }
     public void uploadStatus(String objectPath,byte[] bytes,String mime,Callback cb) {
         transferObject("POST","mirsal-statuses",objectPath,bytes,mime,cb,null);
     }
