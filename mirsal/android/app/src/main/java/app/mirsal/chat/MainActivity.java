@@ -197,14 +197,14 @@ public class MainActivity extends Activity {
     private void showSettings(String mail) {
         list.removeAllViews();
         TextView title=label("الإعدادات والتخصيص",22,Color.WHITE);title.setTypeface(null,Typeface.BOLD);list.addView(title);
-        TextView subtitle=label("اختر المظهر الذي يناسبك. يتم حفظ اختيارك على هذا الجهاز.",13,MirsalTheme.muted);
+        TextView subtitle=label("اختر أحد ألوان مِرسال السبعة. سيتم حفظ اختيارك على هذا الجهاز.",13,MirsalTheme.muted);
         LinearLayout.LayoutParams subLp=new LinearLayout.LayoutParams(-1,-2);subLp.bottomMargin=18;list.addView(subtitle,subLp);
         for(String name:MirsalTheme.names()) {
             final String chosen=name;
             LinearLayout card=new LinearLayout(this);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(14,12,14,12);card.setBackground(bg(0xFF1D4052));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,62);lp.bottomMargin=9;list.addView(card,lp);
             TextView swatch=label("●",24,MirsalTheme.previewAccent(name));card.addView(swatch,new LinearLayout.LayoutParams(42,-2));
-            TextView label=label(name,16,Color.WHITE);label.setTypeface(null,Typeface.BOLD);card.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+            TextView label=label(MirsalTheme.displayName(name),16,Color.WHITE);label.setTypeface(null,Typeface.BOLD);card.addView(label,new LinearLayout.LayoutParams(0,-2,1));
             TextView state=label(name.equals(MirsalTheme.currentName())?"مفعّل":"اختيار",12,name.equals(MirsalTheme.currentName())?MirsalTheme.accentLight:MirsalTheme.muted);card.addView(state);
             card.setOnClickListener(v->{MirsalTheme.select(this,chosen);applySystemColors();home(mail);});
         }
