@@ -48,8 +48,8 @@ public class MainActivity extends Activity {
         if(color==0xFF102B3A)resolved=MirsalTheme.background;
         else if(color==0xFF1D4052)resolved=MirsalTheme.surface;
         else if(color==0xFF159B82)resolved=MirsalTheme.accent;
+        else if(color==0xFF176B5E)resolved=MirsalTheme.accentDark;
         GradientDrawable d=new GradientDrawable();d.setColor(resolved);d.setCornerRadius(20);
-        if(color==0xFF176B5E)resolved=MirsalTheme.accentDark;
         d.setStroke(1,MirsalTheme.stroke);return d;
     }
     private TextView label(String value,int size,int color) {
