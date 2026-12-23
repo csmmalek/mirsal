@@ -103,13 +103,14 @@ public class MainActivity extends Activity {
     private Button makeButton() {Button b=new Button(this);styleButton(b,false);return b;}
     private void authScreen() {
         root=new LinearLayout(this);root.setOrientation(1);root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(24,30,24,24);root.setBackgroundColor(MirsalTheme.background);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);setContentView(root);
+        root.setPadding(22,12,22,12);root.setBackgroundColor(MirsalTheme.background);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);setContentView(root);
         TextView logo=label("مِرسال",34,Color.WHITE);logo.setTypeface(null,Typeface.BOLD);logo.setGravity(Gravity.CENTER);
         root.addView(logo,new LinearLayout.LayoutParams(-1,82));
         TextView subtitle=label("مساحتك الآمنة للتواصل",14,MirsalTheme.muted);subtitle.setGravity(Gravity.CENTER);
         root.addView(subtitle,new LinearLayout.LayoutParams(-1,34));
-        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(20,22,20,18);panel.setBackground(bg(0xFF1D4052));
-        LinearLayout.LayoutParams panelLp=new LinearLayout.LayoutParams(-1,-2);panelLp.topMargin=24;root.addView(panel,panelLp);
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setGravity(Gravity.CENTER_VERTICAL);panel.setPadding(4,18,4,18);
+        panel.setBackgroundColor(Color.TRANSPARENT);
+        LinearLayout.LayoutParams panelLp=new LinearLayout.LayoutParams(-1,0,1f);panelLp.topMargin=8;root.addView(panel,panelLp);
         TextView heading=label(verificationPending?"تأكيد البريد الإلكتروني":(signup?"إنشاء حساب جديد":"مرحباً بعودتك"),22,MirsalTheme.text);heading.setTypeface(null,Typeface.BOLD);heading.setGravity(Gravity.RIGHT);panel.addView(heading);
         TextView hint=label(verificationPending?"أدخل رمز التحقق المرسل إلى بريدك الإلكتروني":(signup?"أدخل بياناتك لإنشاء حساب مِرسال":"سجّل الدخول للمتابعة إلى محادثاتك"),13,MirsalTheme.muted);hint.setGravity(Gravity.RIGHT);
         LinearLayout.LayoutParams hintLp=new LinearLayout.LayoutParams(-1,-2);hintLp.bottomMargin=14;panel.addView(hint,hintLp);
