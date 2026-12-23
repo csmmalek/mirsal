@@ -49,6 +49,10 @@ final class MirsalTheme {
         if("light".equals(mode)||("auto".equals(mode)&&"pearl".equals(n))){
             background=0xFFF4F6FB;surface=0xFFFFFFFF;surfaceAlt=0xFFE8ECF5;
             text=0xFF182033;muted=0xFF657187;stroke=0xFFDDE3ED;
+        }else if("dark".equals(mode)&&"pearl".equals(n)){
+            background=0xFF0B1720;surface=0xFF13232D;surfaceAlt=0xFF1B3340;
+            accent=0xFF2CB9A5;accentDark=0xFF167E73;accentLight=0xFF8CE5D8;
+            text=0xFFF0FDFA;muted=0xFFA1B9B7;stroke=0xFF2A474D;
         }
     }
 }
