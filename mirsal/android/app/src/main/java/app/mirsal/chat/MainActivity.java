@@ -24,7 +24,10 @@ public class MainActivity extends Activity {
     private RealtimeClient realtime;
     private LinearLayout currentMessagesView;
     private LinearLayout root, list;
-    private EditText email,password;
+    private EditText email,password,displayNameInput,handleInput,otpInput;
+    private Button resetPasswordButton;
+    private boolean verificationPending=false;
+    private String pendingPassword="",pendingDisplayName="",pendingHandle="";
     private Button submit,toggle;
     private ProgressBar progress;
     private boolean signup=false;
@@ -84,17 +87,32 @@ public class MainActivity extends Activity {
         root.addView(subtitle,new LinearLayout.LayoutParams(-1,34));
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(20,22,20,18);panel.setBackground(bg(0xFF1D4052));
         LinearLayout.LayoutParams panelLp=new LinearLayout.LayoutParams(-1,-2);panelLp.topMargin=24;root.addView(panel,panelLp);
-        TextView heading=label(signup?"إنشاء حساب جديد":"مرحباً بعودتك",22,Color.WHITE);heading.setTypeface(null,Typeface.BOLD);heading.setGravity(Gravity.RIGHT);panel.addView(heading);
-        TextView hint=label(signup?"أدخل بياناتك للبدء":"سجّل الدخول للمتابعة إلى محادثاتك",13,MirsalTheme.muted);hint.setGravity(Gravity.RIGHT);
+        TextView heading=label(verificationPending?"تأكيد البريد الإلكتروني":(signup?"إنشاء حساب جديد":"مرحباً بعودتك"),22,MirsalTheme.text);heading.setTypeface(null,Typeface.BOLD);heading.setGravity(Gravity.RIGHT);panel.addView(heading);
+        TextView hint=label(verificationPending?"أدخل رمز التحقق المرسل إلى بريدك الإلكتروني":(signup?"أدخل بياناتك لإنشاء حساب مِرسال":"سجّل الدخول للمتابعة إلى محادثاتك"),13,MirsalTheme.muted);hint.setGravity(Gravity.RIGHT);
         LinearLayout.LayoutParams hintLp=new LinearLayout.LayoutParams(-1,-2);hintLp.bottomMargin=14;panel.addView(hint,hintLp);
-        LinearLayout outer=root;root=panel;email=input("البريد الإلكتروني",33);password=input("كلمة المرور",129);
-        submit=makeButton();submit.setText(signup?"إنشاء الحساب":"تسجيل الدخول");styleButton(submit,true);
+        LinearLayout outer=root;root=panel;
+        email=input("البريد الإلكتروني",33);
+        if(verificationPending){
+            otpInput=input("رمز التحقق",2);otpInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            submit=makeButton();submit.setText("تأكيد البريد والمتابعة");styleButton(submit,true);
+        }else{
+            password=input("كلمة المرور",129);
+            if(signup){displayNameInput=input("الاسم المعروض",1);handleInput=input("اسم المستخدم (بدون @)",1);}
+            submit=makeButton();submit.setText(signup?"إنشاء الحساب":"تسجيل الدخول");styleButton(submit,true);
+        }
         LinearLayout.LayoutParams submitLp=new LinearLayout.LayoutParams(-1,54);submitLp.topMargin=8;panel.addView(submit,submitLp);root=outer;
-        toggle=makeButton();toggle.setAllCaps(false);toggle.setBackgroundColor(Color.TRANSPARENT);
-        toggle.setTextColor(MirsalTheme.accentLight);toggle.setText(signup?"لدي حساب بالفعل":"ليس لديك حساب؟ أنشئ حساباً");
-        root.addView(toggle,new LinearLayout.LayoutParams(-1,52));
+        toggle=makeButton();toggle.setBackgroundColor(Color.TRANSPARENT);toggle.setTextColor(MirsalTheme.accentLight);
+        toggle.setText(verificationPending?"العودة لتسجيل الدخول":(signup?"لدي حساب بالفعل":"ليس لديك حساب؟ أنشئ حساباً"));
+        root.addView(toggle,new LinearLayout.LayoutParams(-1,48));
+        resetPasswordButton=makeButton();resetPasswordButton.setText("نسيت كلمة المرور؟");resetPasswordButton.setBackgroundColor(Color.TRANSPARENT);resetPasswordButton.setTextColor(MirsalTheme.muted);
+        if(!signup&&!verificationPending)root.addView(resetPasswordButton,new LinearLayout.LayoutParams(-1,42));
         progress=new ProgressBar(this);progress.setVisibility(View.GONE);root.addView(progress);
-        submit.setOnClickListener(v->authenticate());toggle.setOnClickListener(v->{signup=!signup;authScreen();});
+        submit.setOnClickListener(v->{if(verificationPending)verifyEmailCode();else authenticate();});
+        toggle.setOnClickListener(v->{verificationPending=false;signup=!signup;authScreen();});
+        resetPasswordButton.setOnClickListener(v->{
+            String mail=email.getText().toString().trim().toLowerCase();if(!mail.contains("@")){toast("أدخل بريدك الإلكتروني أولاً");return;}
+            resetPasswordButton.setEnabled(false);api.resetPassword(mail,new SupabaseClient.Callback(){@Override public void success(JSONObject r){runOnUiThread(()->{resetPasswordButton.setEnabled(true);toast("إذا كان البريد مسجلاً فستصلك رسالة استعادة كلمة المرور");});}@Override public void failure(String e){runOnUiThread(()->{resetPasswordButton.setEnabled(true);toast("تعذر إرسال رسالة الاستعادة: "+e);});}});
+        });
     }
     private EditText input(String hint,int type) {
         EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setTextSize(16);
@@ -107,13 +125,17 @@ public class MainActivity extends Activity {
     }
     private void authenticate() {
         String mail=email.getText().toString().trim().toLowerCase(),pass=password.getText().toString();
+        String display=signup&&displayNameInput!=null?displayNameInput.getText().toString().trim():"";
+        String handle=signup&&handleInput!=null?handleInput.getText().toString().trim().toLowerCase():"";
         if(!mail.contains("@")||pass.length()<8){toast("تحقق من البريد وكلمة المرور (8 أحرف على الأقل)");return;}
+        if(signup&&(display.length()<2||display.length()>40||!handle.matches("[a-z0-9_]{3,24}"))){toast("أدخل اسماً من 2 إلى 40 حرفاً واسم مستخدم من 3 إلى 24 حرفاً (إنجليزي وأرقام و _)");return;}
+        if(signup){pendingPassword=pass;pendingDisplayName=display;pendingHandle=handle;}
         busy(true);
-        api.auth(mail,pass,signup,new SupabaseClient.Callback(){
+        api.auth(mail,pass,signup,display,handle,new SupabaseClient.Callback(){
             @Override public void success(JSONObject data) {
                 runOnUiThread(()->{
                     busy(false);
-                    if(!data.has("access_token")){toast("تم إنشاء الحساب. تحقق من بريدك ثم سجّل الدخول.");signup=false;authScreen();return;}
+                    if(!data.has("access_token")){verificationPending=true;signup=false;authScreen();email.setText(mail);toast("أرسلنا رمز التحقق إلى بريدك الإلكتروني.");return;}
                     try {
                         api.save(data);
                         JSONObject user=data.optJSONObject("user");
@@ -124,6 +146,15 @@ public class MainActivity extends Activity {
                 });
             }
             @Override public void failure(String message){runOnUiThread(()->{busy(false);toast(message);});}
+        });
+    }
+    private void verifyEmailCode() {
+        String mail=email.getText().toString().trim().toLowerCase(),code=otpInput.getText().toString().trim();
+        if(!mail.contains("@")||!code.matches("[0-9]{6}")){toast("أدخل رمز التحقق المكوّن من 6 أرقام");return;}
+        busy(true);
+        api.verifyOtp(mail,code,new SupabaseClient.Callback(){
+            @Override public void success(JSONObject data){runOnUiThread(()->{busy(false);try{api.save(data);JSONObject user=data.optJSONObject("user");if(user==null){toast("تعذر قراءة بيانات الحساب");return;}userId=user.getString("id");verificationPending=false;initializeProfile(mail,pendingPassword);}catch(Exception e){toast("تعذر تفعيل الحساب: "+e.getMessage());}});}
+            @Override public void failure(String e){runOnUiThread(()->{busy(false);toast("رمز التحقق غير صالح أو منتهي: "+e);});}
         });
     }
     private void initializeProfile(String mail,String pass) {
