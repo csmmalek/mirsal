@@ -92,7 +92,9 @@ public class MainActivity extends Activity {
     }
     private void styleButton(Button b,boolean primary) {
         b.setAllCaps(false);b.setTextSize(14);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        b.setTextColor(primary?Color.WHITE:MirsalTheme.text);b.setPadding(16,8,16,8);
+        b.setTextColor(primary?Color.WHITE:MirsalTheme.text);b.setPadding(12,8,12,8);
+        b.setGravity(Gravity.CENTER);b.setMinHeight(48);b.setMinimumHeight(48);b.setMinWidth(0);
+        b.setSingleLine(true);b.setMaxLines(1);b.setIncludeFontPadding(true);
         if("outline".equals(MirsalTheme.buttonStyle)){
             GradientDrawable outline=new GradientDrawable();outline.setColor(Color.TRANSPARENT);outline.setCornerRadius(18);outline.setStroke(2,primary?MirsalTheme.accent:MirsalTheme.stroke);b.setBackground(outline);b.setTextColor(primary?MirsalTheme.accent:MirsalTheme.text);
         }else if("solid".equals(MirsalTheme.buttonStyle)){
@@ -139,9 +141,8 @@ public class MainActivity extends Activity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER_VERTICAL);
         panel.setPadding(2,18,2,18);
-        panel.setMinimumHeight((int)(getResources().getDisplayMetrics().heightPixels
-                / getResources().getDisplayMetrics().density * 0.55f));
         panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        panel.setClipToPadding(false);
         formScroll.addView(panel,new ScrollView.LayoutParams(-1,-2));
 
         TextView heading=label(verificationPending?"تأكيد البريد الإلكتروني":(signup?"إنشاء حساب جديد":"مرحباً بعودتك"),24,MirsalTheme.text);
@@ -318,8 +319,8 @@ public class MainActivity extends Activity {
         });
     }
     private void home(String mail) {
-        root=new LinearLayout(this);root.setOrientation(1);root.setPadding(18,20,18,14);
-        root.setBackgroundColor(MirsalTheme.background);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);setContentView(root);
+        root=new LinearLayout(this);root.setOrientation(1);root.setPadding(14,12,14,10);
+        root.setBackgroundColor(MirsalTheme.background);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);root.setClipToPadding(false);setContentView(root);
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         TextView logo=label("مِرسال",28,Color.WHITE);logo.setTypeface(null,Typeface.BOLD);
         header.addView(logo,new LinearLayout.LayoutParams(0,52,1));
@@ -342,7 +343,8 @@ public class MainActivity extends Activity {
     }
     private void addTab(LinearLayout parent,String name,Runnable action) {
         Button b=makeButton();b.setText(name);styleButton(b,false);
-        LinearLayout.LayoutParams tabLp=new LinearLayout.LayoutParams(0,48,1);tabLp.setMargins(3,0,3,0);parent.addView(b,tabLp);
+        b.setTextSize(11);b.setPadding(2,4,2,4);b.setMinWidth(0);b.setMaxLines(1);b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams tabLp=new LinearLayout.LayoutParams(0,48,1);tabLp.setMargins(2,0,2,0);parent.addView(b,tabLp);
         b.setOnClickListener(v->action.run());
     }
     private void settingHeading(String value) {
