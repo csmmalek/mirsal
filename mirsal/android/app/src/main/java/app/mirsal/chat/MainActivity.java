@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private String currentMail="",activeConversationTitle="",replyPrefix="";
     private String selectedStatusBg="#5D14DB";
     private EditText composer;
+    private boolean isAdmin=false;
     private final ArrayList<JSONObject> selectedGroupMembers=new ArrayList<>();
 
     @Override public void onCreate(Bundle state) {
@@ -239,7 +240,7 @@ public class MainActivity extends Activity {
         tabs.setBackground(bg(0xFF1D4052));root.addView(tabs,new LinearLayout.LayoutParams(-1,58));
         Button logout=makeButton();logout.setText("تسجيل الخروج");styleButton(logout,false);
         logout.setOnClickListener(v->{if(realtime!=null)realtime.close();api.clear();privateJwk="";wrapKey=null;signup=false;authScreen();});root.addView(logout);
-        registerDevice();
+        registerDevice();checkAdmin();
         loadConversations();
     }
     private void addTab(LinearLayout parent,String name,Runnable action) {
@@ -259,6 +260,99 @@ public class MainActivity extends Activity {
         Button b=makeButton();b.setText(value);styleButton(b,false);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,48);p.bottomMargin=7;list.addView(b,p);
         b.setOnClickListener(v->action.run());return b;
+    }
+    private void checkAdmin() {
+        try{api.rpc("is_mirsal_admin",new JSONObject(),new SupabaseClient.Callback(){
+            @Override public void success(JSONObject r){JSONArray rows=r.optJSONArray("items");boolean value=rows!=null&&rows.length()>0&&rows.optJSONObject(0)!=null&&rows.optJSONObject(0).optBoolean("is_admin");runOnUiThread(()->isAdmin=value);}
+            @Override public void failure(String e){isAdmin=false;}
+        });}catch(Exception ignored){isAdmin=false;}
+    }
+    private void showAdmin() {
+        if(!isAdmin){toast("هذه اللوحة للمشرف المخوّل فقط");return;}
+        list.removeAllViews();TextView title=label("لوحة المطور والإدارة",23,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
+        settingNote("إجراءات الإدارة محمية بسياسات RLS على Supabase.");
+        settingAction("تقارير المستخدمين",()->showAdminReports());
+        settingAction("طلبات الدعم والردود",()->showAdminTickets());
+        settingAction("إعدادات التطبيق",()->showAdminSettings());
+        settingAction("سجل تدقيق الإدارة",()->showAdminAudit());
+        settingAction("العودة إلى الإعدادات",()->showSettings(currentMail));
+    }
+    private void adminAudit(String action,String target,String detail) {
+        try{JSONObject row=new JSONObject();row.put("actor_id",userId);row.put("action",action);row.put("target",target);row.put("detail",detail);api.post("/rest/v1/admin_audit",row,new SupabaseClient.Callback(){@Override public void success(JSONObject r){}@Override public void failure(String e){android.util.Log.w("MirsalAdmin","Audit insert failed: "+e);}});}catch(Exception ignored){}
+    }
+    private void showAdminReports() {
+        list.removeAllViews();TextView title=label("تقارير المستخدمين",22,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
+        api.get("/rest/v1/reports?select=id,reporter_id,target_user_id,message_id,conversation_id,reason,note,status,created_at&order=created_at.desc&limit=100",new SupabaseClient.Callback(){
+            @Override public void success(JSONObject r){runOnUiThread(()->{JSONArray rows=r.optJSONArray("items");if(rows==null||rows.length()==0){settingNote("لا توجد تقارير.");return;}
+                for(int i=0;i<rows.length();i++){JSONObject report=rows.optJSONObject(i);if(report==null)continue;String id=report.optString("id");
+                    LinearLayout card=new LinearLayout(MainActivity.this);card.setOrientation(1);card.setPadding(12,10,12,10);card.setBackground(bg(0xFF1D4052));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=8;list.addView(card,lp);
+                    card.addView(label("السبب: "+report.optString("reason")+"  ·  "+report.optString("status"),14,MirsalTheme.text));card.addView(label(report.optString("note","لا توجد ملاحظة"),12,MirsalTheme.muted));
+                    LinearLayout actions=new LinearLayout(MainActivity.this);card.addView(actions);
+                    Button resolve=makeButton();resolve.setText("حل");actions.addView(resolve,new LinearLayout.LayoutParams(0,42,1));
+                    Button dismiss=makeButton();dismiss.setText("رفض");actions.addView(dismiss,new LinearLayout.LayoutParams(0,42,1));
+                    resolve.setOnClickListener(v->updateReport(id,"resolved"));dismiss.setOnClickListener(v->updateReport(id,"dismissed"));
+                }
+            });}
+            @Override public void failure(String e){runOnUiThread(()->toast("تعذر تحميل التقارير: "+e));}
+        });
+        settingAction("رجوع",()->showAdmin());
+    }
+    private void updateReport(String id,String state) {
+        try{JSONObject patch=new JSONObject();patch.put("status",state);patch.put("reviewed_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",java.util.Locale.US).format(new java.util.Date()));api.patch("/rest/v1/reports?id=eq."+id,patch,new SupabaseClient.Callback(){@Override public void success(JSONObject r){adminAudit("report_"+state,id,"");runOnUiThread(()->showAdminReports());}@Override public void failure(String e){runOnUiThread(()->toast(e));}});}catch(Exception e){toast(e.getMessage());}
+    }
+    private void showAdminTickets() {
+        list.removeAllViews();TextView title=label("طلبات الدعم",22,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
+        api.get("/rest/v1/support_tickets?select=id,user_id,message,reply,status,created_at&order=created_at.desc&limit=100",new SupabaseClient.Callback(){
+            @Override public void success(JSONObject r){runOnUiThread(()->{JSONArray rows=r.optJSONArray("items");if(rows==null||rows.length()==0){settingNote("لا توجد طلبات دعم.");return;}
+                for(int i=0;i<rows.length();i++){JSONObject ticket=rows.optJSONObject(i);if(ticket==null)continue;String id=ticket.optString("id");
+                    LinearLayout card=new LinearLayout(MainActivity.this);card.setOrientation(1);card.setPadding(12,10,12,10);card.setBackground(bg(0xFF1D4052));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=8;list.addView(card,lp);
+                    card.addView(label(ticket.optString("message"),14,MirsalTheme.text));card.addView(label("الحالة: "+ticket.optString("status"),12,MirsalTheme.muted));
+                    if(!ticket.isNull("reply"))card.addView(label("الرد: "+ticket.optString("reply"),13,MirsalTheme.accentLight));
+                    Button reply=makeButton();reply.setText("كتابة رد");card.addView(reply,new LinearLayout.LayoutParams(-1,44));reply.setOnClickListener(v->replyToTicket(id));
+                }
+            });}
+            @Override public void failure(String e){runOnUiThread(()->toast("تعذر تحميل طلبات الدعم: "+e));}
+        });
+        settingAction("رجوع",()->showAdmin());
+    }
+    private void replyToTicket(String id) {
+        EditText reply=new EditText(this);reply.setHint("اكتب رد الدعم الفني");reply.setMinLines(3);
+        new AlertDialog.Builder(this).setTitle("الرد على الطلب").setView(reply).setNegativeButton("إلغاء",null).setPositiveButton("إرسال",(d,w)->{
+            String value=reply.getText().toString().trim();if(value.length()<2){toast("اكتب رداً صالحاً");return;}
+            try{JSONObject patch=new JSONObject();patch.put("reply",value);patch.put("status","answered");patch.put("replied_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",java.util.Locale.US).format(new java.util.Date()));api.patch("/rest/v1/support_tickets?id=eq."+id,patch,new SupabaseClient.Callback(){@Override public void success(JSONObject r){adminAudit("support_reply",id,value);runOnUiThread(()->showAdminTickets());}@Override public void failure(String e){runOnUiThread(()->toast(e));}});}catch(Exception e){toast(e.getMessage());}
+        }).show();
+    }
+    private void showAdminSettings() {
+        list.removeAllViews();TextView title=label("إعدادات التطبيق",22,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
+        api.get("/rest/v1/app_settings?select=key,value,updated_at&order=key.asc",new SupabaseClient.Callback(){
+            @Override public void success(JSONObject r){runOnUiThread(()->{JSONArray rows=r.optJSONArray("items");if(rows==null||rows.length()==0){settingNote("لا توجد إعدادات عامة محفوظة بعد.");return;}
+                for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item==null)continue;String key=item.optString("key"),value=item.opt("value")==null?"{}":item.opt("value").toString();
+                    Button edit=makeButton();edit.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);edit.setText(key+"\n"+value);list.addView(edit,new LinearLayout.LayoutParams(-1,64));edit.setOnClickListener(v->editAppSetting(key,value));
+                }
+            });}
+            @Override public void failure(String e){runOnUiThread(()->toast("تعذر تحميل إعدادات التطبيق: "+e));}
+        });
+        settingAction("إضافة إعداد",()->editAppSetting("","{}"));settingAction("رجوع",()->showAdmin());
+    }
+    private void editAppSetting(String key,String value) {
+        LinearLayout form=new LinearLayout(this);form.setOrientation(1);EditText name=new EditText(this);name.setHint("مفتاح الإعداد");name.setText(key);form.addView(name);
+        EditText json=new EditText(this);json.setHint("قيمة JSON");json.setText(value);json.setMinLines(4);form.addView(json);
+        new AlertDialog.Builder(this).setTitle("تعديل إعداد").setView(form).setNegativeButton("إلغاء",null).setPositiveButton("حفظ",(d,w)->{
+            String k=name.getText().toString().trim();if(k.isEmpty()){toast("أدخل مفتاحاً");return;}
+            try{JSONObject parsed=new JSONObject(json.getText().toString());JSONObject body=new JSONObject();body.put("key",k);body.put("value",parsed);body.put("updated_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",java.util.Locale.US).format(new java.util.Date()));
+                api.post("/rest/v1/app_settings?on_conflict=key",body,new SupabaseClient.Callback(){@Override public void success(JSONObject r){adminAudit("app_setting_update",k,"");runOnUiThread(()->showAdminSettings());}@Override public void failure(String e){runOnUiThread(()->toast("تعذر حفظ الإعداد: "+e));}});
+            }catch(Exception e){toast("قيمة JSON غير صالحة");}
+        }).show();
+    }
+    private void showAdminAudit() {
+        list.removeAllViews();TextView title=label("سجل تدقيق الإدارة",22,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
+        api.get("/rest/v1/admin_audit?select=action,target,detail,created_at&order=created_at.desc&limit=100",new SupabaseClient.Callback(){
+            @Override public void success(JSONObject r){runOnUiThread(()->{JSONArray rows=r.optJSONArray("items");if(rows==null||rows.length()==0){settingNote("لا توجد أحداث مسجلة.");return;}
+                for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item==null)continue;TextView row=label(item.optString("action")+"\n"+item.optString("target")+"\n"+item.optString("detail")+"\n"+item.optString("created_at"),12,MirsalTheme.text);row.setPadding(12,10,12,10);row.setBackground(bg(0xFF1D4052));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=7;list.addView(row,lp);}
+            });}
+            @Override public void failure(String e){runOnUiThread(()->toast("تعذر تحميل سجل التدقيق: "+e));}
+        });
+        settingAction("رجوع",()->showAdmin());
     }
     private void showSettings(String mail) {
         list.removeAllViews();
@@ -314,6 +408,7 @@ public class MainActivity extends Activity {
         settingHeading("الأجهزة والدعم");
         settingAction("الأجهزة المرتبطة",()->showDevices());
         settingAction("الدعم الفني",()->showSupport());
+        if(isAdmin){settingHeading("الإدارة");settingAction("لوحة المطور والإدارة",()->showAdmin());}
         settingHeading("الجلسة");
         settingAction("تسجيل الخروج",()->new AlertDialog.Builder(this).setTitle("تسجيل الخروج").setMessage("هل تريد إنهاء جلستك على هذا الجهاز؟").setNegativeButton("إلغاء",null).setPositiveButton("خروج",(d,w)->{if(realtime!=null)realtime.close();api.clear();privateJwk="";wrapKey=null;currentProfile=new JSONObject();signup=false;authScreen();}).show());
         settingNote("حذف الحساب نهائياً غير متاح في نسخة Android الحالية؛ لن نعرض إجراءً شكلياً قد لا ينفّذ الحذف من خادم المصادقة.");
