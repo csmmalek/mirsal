@@ -9,10 +9,10 @@ The Android client is a native Java application. It does not use WebView.
 - Conversation list, user search by 5-digit Mirsal ID or handle, direct chats, encrypted group creation with per-member wrapped keys, realtime message refresh, and encrypted image attachments.
 - Native conversation header and information panel; reply shortcut, edit/delete own messages, and report incoming messages.
 - Text and image statuses, 24-hour expiry from the database, status privacy, status viewer, and status deletion.
-- Profile name/bio editing, blocked-user list/unblock, device-session list/revoke, support tickets, in-app notifications, and logout.
+- Profile name/handle/bio editing and private avatar upload, blocked-user list/unblock, device-session list/revoke, support tickets, in-app notifications, and logout.
 - Admin-only console (verified admin identity enforced in Supabase RLS) for reports, support replies, app settings and audit log.
 - Seven color themes, dark/light/automatic mode, local wallpaper selection, three button styles, three font sizes, and sound preference.
-- Private Supabase Storage bucket for status images with RLS tied to visible status rows.
+- Private Supabase Storage buckets for status images (RLS follows visible status rows) and profile avatars (owner upload/delete, authenticated reads).
 
 ## Build
 
