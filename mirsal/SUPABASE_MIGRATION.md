@@ -19,6 +19,7 @@ Implemented in this migration branch:
 - Encrypted image messages through the private `mirsal-media` bucket.
 - Text and image statuses, privacy control, status viewer and deletion through a separate private `mirsal-statuses` bucket.
 - Profile editing, blocked-user management, device-session registration/list/revocation, support tickets, notification history, and logout.
+- Admin-only console for report moderation, support replies, app settings and audit history; admin identity is enforced by Supabase RLS.
 - Seven color themes, light/dark/automatic mode, local wallpaper, button styles, font scale, and sound preference.
 
 ## Remaining production work
