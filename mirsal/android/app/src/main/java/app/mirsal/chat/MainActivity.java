@@ -147,6 +147,7 @@ public class MainActivity extends Activity {
         LinearLayout tabs=new LinearLayout(this);tabs.setPadding(0,16,0,12);
         addTab(tabs,"المحادثات",()->loadConversations());
         addTab(tabs,"جهات الاتصال",()->showSearch());
+        addTab(tabs,"الإشعارات",()->showNotifications());
         addTab(tabs,"الحالات",()->showNotice("الحالات ستضاف في المرحلة التالية."));
         root.addView(tabs);
         list=new LinearLayout(this);list.setOrientation(1);
@@ -344,6 +345,30 @@ public class MainActivity extends Activity {
                 @Override public void failure(String error){runOnUiThread(()->toast(error));}
             });
         }catch(Exception e){toast(e.getMessage());}
+    }
+    private void showNotifications() {
+        list.removeAllViews();list.addView(label("الإشعارات",20,Color.WHITE));
+        api.get("/rest/v1/notifications?select=id,title,body,is_read,created_at&user_id=eq."+userId+"&order=created_at.desc&limit=50",new SupabaseClient.Callback(){
+            @Override public void success(JSONObject result){runOnUiThread(()->{
+                list.removeAllViews();JSONArray rows=result.optJSONArray("items");
+                if(rows==null||rows.length()==0){list.addView(label("لا توجد إشعارات.",15,0xFFB9D1DC));return;}
+                for(int i=0;i<rows.length();i++){
+                    JSONObject n=rows.optJSONObject(i);if(n==null)continue;
+                    String id=n.optString("id");
+                    TextView item=label(n.optString("title")+"\n"+n.optString("body"),15,Color.WHITE);
+                    item.setPadding(14,12,14,12);item.setBackground(bg(n.optBoolean("is_read")?0xFF1D4052:0xFF176B5E));
+                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=8;list.addView(item,p);
+                    if(!n.optBoolean("is_read"))try{
+                        JSONObject read=new JSONObject();read.put("is_read",true);
+                        api.patch("/rest/v1/notifications?id=eq."+id,read,new SupabaseClient.Callback(){
+                            @Override public void success(JSONObject ignored){}
+                            @Override public void failure(String error){}
+                        });
+                    }catch(Exception ignored){}
+                }
+            });}
+            @Override public void failure(String error){runOnUiThread(()->toast("تعذر تحميل الإشعارات: "+error));}
+        });
     }
     private void showNotice(String text){list.removeAllViews();list.addView(label(text,15,0xFFB9D1DC));}
     private void toast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
