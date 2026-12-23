@@ -492,7 +492,11 @@ public class MainActivity extends Activity {
     }
     private void registerDevice() {
         String saved=getSharedPreferences("mirsal_ui",MODE_PRIVATE).getString("device_user","");
-        if(userId.equals(saved))return;
+        if(userId.equals(saved)){
+            String deviceId=getSharedPreferences("mirsal_ui",MODE_PRIVATE).getString("device_id","");
+            if(!deviceId.isEmpty())try{JSONObject activity=new JSONObject();activity.put("last_active",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",java.util.Locale.US).format(new java.util.Date()));api.patch("/rest/v1/devices?id=eq."+deviceId,activity,new SupabaseClient.Callback(){@Override public void success(JSONObject r){}@Override public void failure(String e){}});}catch(Exception ignored){}
+            return;
+        }
         try{JSONObject body=new JSONObject();body.put("user_id",userId);body.put("device_name","Android · "+android.os.Build.MODEL);body.put("device_type","android");body.put("push_enabled",false);
             api.post("/rest/v1/devices",body,new SupabaseClient.Callback(){
                 @Override public void success(JSONObject r){String deviceId="";JSONArray items=r.optJSONArray("items");if(items!=null&&items.length()>0&&items.optJSONObject(0)!=null)deviceId=items.optJSONObject(0).optString("id","");getSharedPreferences("mirsal_ui",MODE_PRIVATE).edit().putString("device_user",userId).putString("device_id",deviceId).apply();}
