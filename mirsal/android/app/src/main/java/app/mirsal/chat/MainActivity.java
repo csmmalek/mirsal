@@ -1,6 +1,7 @@
 package app.mirsal.chat;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.BitmapFactory;
 import android.content.Intent;
@@ -31,6 +32,9 @@ public class MainActivity extends Activity {
     private javax.crypto.SecretKey activeConversationKey;
     private String statusPrivacy="contacts";
     private SecretKey wrapKey;
+    private JSONObject currentProfile=new JSONObject();
+    private String currentMail="",activeConversationTitle="",replyPrefix="";
+    private EditText composer;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state); api=new SupabaseClient(this);
@@ -128,6 +132,7 @@ public class MainActivity extends Activity {
                     JSONArray rows=result.optJSONArray("items");
                     if(rows==null||rows.length()==0){runOnUiThread(()->toast("ملف المستخدم غير موجود؛ أعد المحاولة"));return;}
                     JSONObject profile=rows.getJSONObject(0);
+                    currentProfile=profile;currentMail=mail;
                     statusPrivacy=profile.optString("status_privacy","contacts");
                     JSONObject publicKey=profile.optJSONObject("public_key");
                     if(publicKey==null||!publicKey.has("x")) createIdentity(mail);
@@ -182,6 +187,8 @@ public class MainActivity extends Activity {
         Button settings=makeButton();settings.setText("الإعدادات");styleButton(settings,false);
         header.addView(settings,new LinearLayout.LayoutParams(-2,46));settings.setOnClickListener(v->showSettings(mail));
         root.addView(header);root.addView(label(mail,13,MirsalTheme.muted));
+        Button profileButton=makeButton();profileButton.setText("ملفي الشخصي  ·  #"+currentProfile.optString("uid","-----"));root.addView(profileButton,new LinearLayout.LayoutParams(-1,44));
+        profileButton.setOnClickListener(v->showProfile(mail));
         LinearLayout tabs=new LinearLayout(this);tabs.setPadding(0,14,0,14);
         addTab(tabs,"المحادثات",()->loadConversations());addTab(tabs,"جهات الاتصال",()->showSearch());
         addTab(tabs,"الإشعارات",()->showNotifications());addTab(tabs,"الحالات",()->showStatuses());
@@ -191,6 +198,7 @@ public class MainActivity extends Activity {
         tabs.setBackground(bg(0xFF1D4052));root.addView(tabs,new LinearLayout.LayoutParams(-1,58));
         Button logout=makeButton();logout.setText("تسجيل الخروج");styleButton(logout,false);
         logout.setOnClickListener(v->{if(realtime!=null)realtime.close();api.clear();privateJwk="";wrapKey=null;signup=false;authScreen();});root.addView(logout);
+        registerDevice();
         loadConversations();
     }
     private void addTab(LinearLayout parent,String name,Runnable action) {
@@ -198,34 +206,167 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams tabLp=new LinearLayout.LayoutParams(0,48,1);tabLp.setMargins(3,0,3,0);parent.addView(b,tabLp);
         b.setOnClickListener(v->action.run());
     }
+    private void settingHeading(String value) {
+        TextView t=label(value,17,MirsalTheme.text);t.setTypeface(null,Typeface.BOLD);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=18;p.bottomMargin=8;list.addView(t,p);
+    }
+    private void settingNote(String value) {
+        TextView t=label(value,12,MirsalTheme.muted);t.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=8;list.addView(t,p);
+    }
+    private Button settingAction(String value,Runnable action) {
+        Button b=makeButton();b.setText(value);styleButton(b,false);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,48);p.bottomMargin=7;list.addView(b,p);
+        b.setOnClickListener(v->action.run());return b;
+    }
     private void showSettings(String mail) {
         list.removeAllViews();
-        TextView title=label("الإعدادات والتخصيص",22,Color.WHITE);title.setTypeface(null,Typeface.BOLD);list.addView(title);
-        TextView subtitle=label("اختر أحد ألوان مِرسال السبعة. سيتم حفظ اختيارك على هذا الجهاز.",13,MirsalTheme.muted);
-        LinearLayout.LayoutParams subLp=new LinearLayout.LayoutParams(-1,-2);subLp.bottomMargin=18;list.addView(subtitle,subLp);
-        for(String name:MirsalTheme.names()) {
-            final String chosen=name;
-            LinearLayout card=new LinearLayout(this);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(14,12,14,12);card.setBackground(bg(0xFF1D4052));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,62);lp.bottomMargin=9;list.addView(card,lp);
+        TextView title=label("الإعدادات",24,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
+        settingNote("تحكم كامل بمظهر مِرسال وحسابك وخصوصيتك.");
+        settingHeading("الحساب");
+        settingAction("الملف الشخصي والبيانات",()->showProfile(mail));
+        settingAction("الأشخاص المحظورون",()->showBlocked());
+        settingHeading("الخصوصية والحالات");
+        LinearLayout privacyRow=new LinearLayout(this);privacyRow.setGravity(Gravity.CENTER_VERTICAL);list.addView(privacyRow);
+        TextView privacyLabel=label("من يستطيع رؤية حالاتي؟",13,MirsalTheme.text);privacyRow.addView(privacyLabel,new LinearLayout.LayoutParams(0,48,1));
+        Button privacy=makeButton();privacy.setText("contacts".equals(statusPrivacy)?"جهات الاتصال":"لا أحد");styleButton(privacy,true);privacyRow.addView(privacy,new LinearLayout.LayoutParams(120,46));
+        privacy.setOnClickListener(v->{
+            String next="contacts".equals(statusPrivacy)?"nobody":"contacts";
+            try{JSONObject body=new JSONObject();body.put("status_privacy",next);
+                api.patch("/rest/v1/profiles?id=eq."+userId,body,new SupabaseClient.Callback(){
+                    @Override public void success(JSONObject r){runOnUiThread(()->{statusPrivacy=next;currentProfile=currentProfile;showSettings(mail);toast("تم تحديث خصوصية الحالات");});}
+                    @Override public void failure(String e){runOnUiThread(()->toast("تعذر تحديث الخصوصية: "+e));}
+                });
+            }catch(Exception e){toast(e.getMessage());}
+        });
+        settingHeading("المظهر والوضع");
+        String[] modes={"dark","light","auto"},modeNames={"داكن","فاتح","تلقائي"};
+        LinearLayout modeRow=new LinearLayout(this);list.addView(modeRow,new LinearLayout.LayoutParams(-1,48));
+        for(int i=0;i<modes.length;i++){final String mode=modes[i];Button b=makeButton();b.setText(modeNames[i]);if(mode.equals(MirsalTheme.mode))styleButton(b,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(3,0,3,0);modeRow.addView(b,p);b.setOnClickListener(v->{MirsalTheme.selectMode(this,mode);applySystemColors();home(mail);showSettings(mail);});}
+        settingNote("الثيم لؤلؤ يحافظ على طابعه الفاتح عند اختيار الوضع التلقائي.");
+        settingHeading("الثيمات");
+        for(String name:MirsalTheme.names()){
+            final String chosen=name;LinearLayout card=new LinearLayout(this);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(12,8,12,8);card.setBackground(bg(0xFF1D4052));
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,54);p.bottomMargin=7;list.addView(card,p);
             TextView swatch=label("●",24,MirsalTheme.previewAccent(name));card.addView(swatch,new LinearLayout.LayoutParams(42,-2));
-            TextView label=label(MirsalTheme.displayName(name),16,Color.WHITE);label.setTypeface(null,Typeface.BOLD);card.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-            TextView state=label(name.equals(MirsalTheme.currentName())?"مفعّل":"اختيار",12,name.equals(MirsalTheme.currentName())?MirsalTheme.accentLight:MirsalTheme.muted);card.addView(state);
-            card.setOnClickListener(v->{MirsalTheme.select(this,chosen);applySystemColors();home(mail);});
+            TextView label=label(MirsalTheme.displayName(name),15,MirsalTheme.text);label.setTypeface(null,Typeface.BOLD);card.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+            TextView active=label(name.equals(MirsalTheme.currentName())?"مفعّل":"اختيار",12,MirsalTheme.accentLight);card.addView(active);
+            card.setOnClickListener(v->{MirsalTheme.select(this,chosen);applySystemColors();home(mail);showSettings(mail);});
         }
-        TextView buttonSection=label("نمط الأزرار",18,Color.WHITE);buttonSection.setTypeface(null,Typeface.BOLD);
-        LinearLayout.LayoutParams bsLp=new LinearLayout.LayoutParams(-1,-2);bsLp.topMargin=14;bsLp.bottomMargin=8;list.addView(buttonSection,bsLp);
-        LinearLayout buttonChoices=new LinearLayout(this);list.addView(buttonChoices,new LinearLayout.LayoutParams(-1,48));
-        String[] styles={"glass","solid","outline"};String[] styleLabels={"زجاجي","ممتلئ","إطار"};
-        for(int i=0;i<styles.length;i++){final String style=styles[i];Button choice=makeButton();choice.setText(styleLabels[i]);if(style.equals(MirsalTheme.buttonStyle))styleButton(choice,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(3,0,3,0);buttonChoices.addView(choice,p);choice.setOnClickListener(v->{MirsalTheme.selectButtonStyle(this,style);showSettings(mail);});}
-        TextView fontSection=label("حجم الخط",18,Color.WHITE);fontSection.setTypeface(null,Typeface.BOLD);
-        LinearLayout.LayoutParams fsLp=new LinearLayout.LayoutParams(-1,-2);fsLp.topMargin=14;fsLp.bottomMargin=8;list.addView(fontSection,fsLp);
-        LinearLayout fontChoices=new LinearLayout(this);list.addView(fontChoices,new LinearLayout.LayoutParams(-1,48));
-        String[] fontLabels={"صغير","متوسط","كبير"};
-        for(int i=0;i<fontLabels.length;i++){final int scale=i;Button choice=makeButton();choice.setText(fontLabels[i]);if(scale==MirsalTheme.fontScale)styleButton(choice,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(3,0,3,0);fontChoices.addView(choice,p);choice.setOnClickListener(v->{MirsalTheme.selectFontScale(this,scale);showSettings(mail);});}
-        TextView section=label("الحساب",18,Color.WHITE);section.setTypeface(null,Typeface.BOLD);
-        LinearLayout.LayoutParams secLp=new LinearLayout.LayoutParams(-1,-2);secLp.topMargin=14;secLp.bottomMargin=8;list.addView(section,secLp);
-        Button logout=makeButton();logout.setText("تسجيل الخروج");styleButton(logout,false);list.addView(logout,new LinearLayout.LayoutParams(-1,50));
-        logout.setOnClickListener(v->{if(realtime!=null)realtime.close();api.clear();privateJwk="";wrapKey=null;signup=false;authScreen();});
+        settingHeading("خلفية المحادثات");
+        String[] wallpaperIds={"default","aurora","sunset","mist"},wallpaperNames={"الافتراضية","الشفق","الغروب","الضباب"};
+        LinearLayout wpRow=new LinearLayout(this);list.addView(wpRow,new LinearLayout.LayoutParams(-1,48));
+        for(int i=0;i<wallpaperIds.length;i++){final String wp=wallpaperIds[i];Button b=makeButton();b.setText(wallpaperNames[i]);if(wp.equals(MirsalTheme.wallpaper(this)))styleButton(b,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(2,0,2,0);wpRow.addView(b,p);b.setOnClickListener(v->{MirsalTheme.selectWallpaper(this,wp);showSettings(mail);});}
+        settingHeading("نمط الأزرار");
+        String[] styles={"glass","solid","outline"},styleNames={"زجاجي","ممتلئ","إطار"};
+        LinearLayout styleRow=new LinearLayout(this);list.addView(styleRow,new LinearLayout.LayoutParams(-1,48));
+        for(int i=0;i<styles.length;i++){final String style=styles[i];Button b=makeButton();b.setText(styleNames[i]);if(style.equals(MirsalTheme.buttonStyle))styleButton(b,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(3,0,3,0);styleRow.addView(b,p);b.setOnClickListener(v->{MirsalTheme.selectButtonStyle(this,style);showSettings(mail);});}
+        settingHeading("حجم الخط");
+        String[] fontNames={"صغير","متوسط","كبير"};
+        LinearLayout fontRow=new LinearLayout(this);list.addView(fontRow,new LinearLayout.LayoutParams(-1,48));
+        for(int i=0;i<3;i++){final int scale=i;Button b=makeButton();b.setText(fontNames[i]);if(scale==MirsalTheme.fontScale)styleButton(b,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(3,0,3,0);fontRow.addView(b,p);b.setOnClickListener(v->{MirsalTheme.selectFontScale(this,scale);showSettings(mail);});}
+        settingHeading("الإشعارات والصوت");
+        boolean sound=MirsalTheme.soundEnabled(this);
+        settingAction(sound?"الصوت مفعّل  ·  إيقاف الصوت":"الصوت متوقف  ·  تفعيل الصوت",()->{MirsalTheme.setSoundEnabled(this,!MirsalTheme.soundEnabled(this));showSettings(mail);});
+        settingAction("سجل الإشعارات",()->showNotifications());
+        settingNote("إشعارات الدفع FCM لم تُفعّل بعد؛ سجل الإشعارات داخل التطبيق متاح.");
+        settingHeading("الأجهزة والدعم");
+        settingAction("الأجهزة المرتبطة",()->showDevices());
+        settingAction("الدعم الفني",()->showSupport());
+        settingHeading("الجلسة");
+        settingAction("تسجيل الخروج",()->new AlertDialog.Builder(this).setTitle("تسجيل الخروج").setMessage("هل تريد إنهاء جلستك على هذا الجهاز؟").setNegativeButton("إلغاء",null).setPositiveButton("خروج",(d,w)->{if(realtime!=null)realtime.close();api.clear();privateJwk="";wrapKey=null;currentProfile=new JSONObject();signup=false;authScreen();}).show());
+        settingNote("حذف الحساب نهائياً غير متاح في نسخة Android الحالية؛ لن نعرض إجراءً شكلياً قد لا ينفّذ الحذف من خادم المصادقة.");
+    }
+    private void showProfile(String mail) {
+        list.removeAllViews();TextView title=label("ملفي الشخصي",23,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
+        TextView uid=label("#"+currentProfile.optString("uid","-----")+"   ·   @"+currentProfile.optString("handle",""),13,MirsalTheme.muted);list.addView(uid);
+        EditText name=inputForList("الاسم المعروض",currentProfile.optString("display_name",""));
+        EditText bio=inputForList("نبذة عنك",currentProfile.optString("bio",""));bio.setSingleLine(false);bio.setMinLines(3);bio.setGravity(Gravity.TOP|Gravity.RIGHT);
+        Button save=makeButton();save.setText("حفظ الملف الشخصي");styleButton(save,true);list.addView(save,new LinearLayout.LayoutParams(-1,50));
+        save.setOnClickListener(v->{
+            String n=name.getText().toString().trim(),b=bio.getText().toString().trim();
+            if(n.length()<1||n.length()>40||b.length()>140){toast("الاسم من 1 إلى 40 حرفاً والنبذة حتى 140 حرفاً");return;}
+            try{JSONObject patch=new JSONObject();patch.put("display_name",n);patch.put("bio",b);
+                save.setEnabled(false);api.patch("/rest/v1/profiles?id=eq."+userId,patch,new SupabaseClient.Callback(){
+                    @Override public void success(JSONObject r){runOnUiThread(()->{save.setEnabled(true);try{currentProfile.put("display_name",n);currentProfile.put("bio",b);}catch(Exception ignored){}toast("تم حفظ الملف الشخصي");showProfile(mail);});}
+                    @Override public void failure(String e){runOnUiThread(()->{save.setEnabled(true);toast("تعذر الحفظ: "+e);});}
+                });
+            }catch(Exception e){toast(e.getMessage());}
+        });
+        settingAction("العودة إلى الإعدادات",()->showSettings(mail));
+    }
+    private EditText inputForList(String hint,String value) {
+        EditText e=new EditText(this);e.setHint(hint);e.setText(value);e.setTextColor(MirsalTheme.text);e.setHintTextColor(MirsalTheme.muted);
+        e.setPadding(14,10,14,10);e.setBackground(bg(0xFF1D4052));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=10;list.addView(e,p);return e;
+    }
+    private void registerDevice() {
+        String saved=getSharedPreferences("mirsal_ui",MODE_PRIVATE).getString("device_user","");
+        if(userId.equals(saved))return;
+        try{JSONObject body=new JSONObject();body.put("user_id",userId);body.put("device_name","Android · "+android.os.Build.MODEL);body.put("device_type","android");body.put("push_enabled",false);
+            api.post("/rest/v1/devices",body,new SupabaseClient.Callback(){
+                @Override public void success(JSONObject r){getSharedPreferences("mirsal_ui",MODE_PRIVATE).edit().putString("device_user",userId).putString("device_id",r.optJSONArray("items")==null?"":r.optJSONArray("items").optJSONObject(0).optString("id")).apply();}
+                @Override public void failure(String e){android.util.Log.w("Mirsal","Device registration: "+e);}
+            });
+        }catch(Exception e){android.util.Log.w("Mirsal","Device registration",e);}
+    }
+    private void showDevices() {
+        list.removeAllViews();TextView title=label("الأجهزة المرتبطة",22,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
+        settingNote("إدارة الجلسات المسجلة على حسابك. إشعارات الدفع غير مفعّلة لهذا الجهاز حتى الآن.");
+        api.get("/rest/v1/devices?select=id,device_name,device_type,last_active,push_enabled&user_id=eq."+userId+"&order=last_active.desc",new SupabaseClient.Callback(){
+            @Override public void success(JSONObject r){runOnUiThread(()->{
+                list.removeAllViews();list.addView(title);JSONArray rows=r.optJSONArray("items");
+                if(rows==null||rows.length()==0){settingNote("لا توجد أجهزة مسجلة بعد.");return;}
+                String current=getSharedPreferences("mirsal_ui",MODE_PRIVATE).getString("device_id","");
+                for(int i=0;i<rows.length();i++){JSONObject d=rows.optJSONObject(i);if(d==null)continue;String id=d.optString("id");
+                    LinearLayout card=new LinearLayout(MainActivity.this);card.setOrientation(1);card.setPadding(14,12,14,12);card.setBackground(bg(0xFF1D4052));
+                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=8;list.addView(card,p);
+                    TextView name=label(d.optString("device_name","جهاز Android"),15,MirsalTheme.text);name.setTypeface(null,Typeface.BOLD);card.addView(name);
+                    card.addView(label("آخر نشاط: "+d.optString("last_active","غير معروف"),12,MirsalTheme.muted));
+                    if(id.equals(current)){card.addView(label("هذا الجهاز",12,MirsalTheme.accentLight));}
+                    else{Button revoke=makeButton();revoke.setText("إنهاء هذه الجلسة");card.addView(revoke,new LinearLayout.LayoutParams(-1,44));revoke.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this).setTitle("إنهاء الجلسة").setMessage("سيتم حذف تسجيل هذا الجهاز.").setNegativeButton("إلغاء",null).setPositiveButton("إنهاء",(x,y)->api.delete("/rest/v1/devices?id=eq."+id+"&user_id=eq."+userId,new SupabaseClient.Callback(){@Override public void success(JSONObject z){runOnUiThread(()->showDevices());}@Override public void failure(String e){runOnUiThread(()->toast(e));}})).show());}
+                }
+                settingAction("العودة إلى الإعدادات",()->showSettings(currentMail));
+            });}
+            @Override public void failure(String e){runOnUiThread(()->showNotice("تعذر تحميل الأجهزة: "+e));}
+        });
+    }
+    private void showBlocked() {
+        list.removeAllViews();TextView title=label("الأشخاص المحظورون",22,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
+        api.get("/rest/v1/user_blocks?select=blocked_id,profiles!user_blocks_blocked_id_fkey(display_name,uid)&blocker_id=eq."+userId,new SupabaseClient.Callback(){
+            @Override public void success(JSONObject r){runOnUiThread(()->{
+                list.removeAllViews();list.addView(title);JSONArray rows=r.optJSONArray("items");
+                if(rows==null||rows.length()==0){settingNote("لا يوجد أشخاص محظورون.");return;}
+                for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null)continue;String id=row.optString("blocked_id");JSONObject p=row.optJSONObject("profiles");
+                    LinearLayout card=new LinearLayout(MainActivity.this);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(12,8,12,8);card.setBackground(bg(0xFF1D4052));
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,58);lp.bottomMargin=7;list.addView(card,lp);
+                    JSONObject profile=p==null?new JSONObject():p;TextView name=label(profile.optString("display_name","مستخدم")+"  ·  #"+profile.optString("uid",""),14,MirsalTheme.text);card.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+                    Button unblock=makeButton();unblock.setText("إلغاء الحظر");card.addView(unblock);unblock.setOnClickListener(v->api.delete("/rest/v1/user_blocks?blocker_id=eq."+userId+"&blocked_id=eq."+id,new SupabaseClient.Callback(){@Override public void success(JSONObject z){runOnUiThread(()->showBlocked());}@Override public void failure(String e){runOnUiThread(()->toast(e));}}));
+                }
+                settingAction("العودة إلى الإعدادات",()->showSettings(currentMail));
+            });}
+            @Override public void failure(String e){runOnUiThread(()->showNotice("تعذر تحميل قائمة الحظر: "+e));}
+        });
+    }
+    private void showSupport() {
+        list.removeAllViews();TextView title=label("الدعم الفني",22,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
+        settingNote("اكتب مشكلتك وسيتم حفظها كتذكرة دعم مرتبطة بحسابك.");
+        EditText message=inputForList("اشرح المشكلة أو الاقتراح", "");message.setSingleLine(false);message.setMinLines(4);message.setGravity(Gravity.TOP|Gravity.RIGHT);
+        Button send=makeButton();send.setText("إرسال إلى الدعم");styleButton(send,true);list.addView(send,new LinearLayout.LayoutParams(-1,48));
+        send.setOnClickListener(v->{String value=message.getText().toString().trim();if(value.length()<8){toast("اكتب تفاصيل أكثر (8 أحرف على الأقل)");return;}
+            try{JSONObject body=new JSONObject();body.put("user_id",userId);body.put("message",value);send.setEnabled(false);
+                api.post("/rest/v1/support_tickets",body,new SupabaseClient.Callback(){@Override public void success(JSONObject z){runOnUiThread(()->{toast("تم إرسال طلب الدعم");showSupport();});}@Override public void failure(String e){runOnUiThread(()->{send.setEnabled(true);toast("تعذر إرسال الطلب: "+e);});}});
+            }catch(Exception e){toast(e.getMessage());}
+        });
+        settingHeading("طلباتي السابقة");
+        api.get("/rest/v1/support_tickets?select=id,message,reply,status,created_at,replied_at&user_id=eq."+userId+"&order=created_at.desc&limit=30",new SupabaseClient.Callback(){
+            @Override public void success(JSONObject r){runOnUiThread(()->{JSONArray rows=r.optJSONArray("items");if(rows==null||rows.length()==0){settingNote("لا توجد طلبات سابقة.");return;}
+                for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item==null)continue;LinearLayout card=new LinearLayout(MainActivity.this);card.setOrientation(1);card.setPadding(12,10,12,10);card.setBackground(bg(0xFF1D4052));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=8;list.addView(card,lp);
+                    card.addView(label(item.optString("message"),14,MirsalTheme.text));card.addView(label("الحالة: "+item.optString("status"),12,MirsalTheme.muted));if(!item.isNull("reply"))card.addView(label("رد الدعم: "+item.optString("reply"),13,MirsalTheme.accentLight));
+                }
+            });}
+            @Override public void failure(String e){runOnUiThread(()->toast("تعذر تحميل طلبات الدعم: "+e));}
+        });
     }
 
     private void loadConversations() {
