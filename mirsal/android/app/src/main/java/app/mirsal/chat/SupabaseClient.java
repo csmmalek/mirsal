@@ -144,7 +144,7 @@ public final class SupabaseClient {
                 int status=c.getResponseCode();InputStream in=status>=200&&status<300?c.getInputStream():c.getErrorStream();
                 if(status<200||status>=300){StringBuilder error=new StringBuilder();if(in!=null)try(BufferedReader reader=new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)error.append(line);}throw new Exception(status+": "+error);}
                 if("GET".equals(method)){try(InputStream stream=in;java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] buffer=new byte[8192];int n;while((n=stream.read(buffer))!=-1)out.write(buffer,0,n);bytesCallback.success(out.toByteArray());}}
-                else callback.success(in==null?new JSONObject():new JSONObject(readStream(in)));
+                else {String response=in==null?"":readStream(in);callback.success(response.trim().isEmpty()?new JSONObject():new JSONObject(response));}
             }catch(Exception e){if(bytesCallback!=null)bytesCallback.failure(message(e));else if(callback!=null)callback.failure(message(e));}
             finally{if(c!=null)c.disconnect();}
         }).start();
