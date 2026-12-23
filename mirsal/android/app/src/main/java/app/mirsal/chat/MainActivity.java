@@ -472,24 +472,27 @@ public class MainActivity extends Activity {
             @Override public void onChange(){runOnUiThread(()->{if(currentMessagesView!=null)loadMessages(id,currentMessagesView);});}
             @Override public void onState(String state){}
         });
-        list.removeAllViews();list.addView(label(title,20,Color.WHITE));
-        LinearLayout messages=new LinearLayout(this);messages.setOrientation(1);currentMessagesView=messages;
-        ScrollView scroll=new ScrollView(this);scroll.addView(messages);
+        activeConversationId=id;activeConversationTitle=title;replyPrefix="";
+        list.removeAllViews();
+        LinearLayout chatHeader=new LinearLayout(this);chatHeader.setGravity(Gravity.CENTER_VERTICAL);chatHeader.setPadding(4,4,4,8);
+        Button back=makeButton();back.setText("رجوع");chatHeader.addView(back,new LinearLayout.LayoutParams(74,44));
+        TextView chatTitle=label(title,18,MirsalTheme.text);chatTitle.setTypeface(null,Typeface.BOLD);chatTitle.setGravity(Gravity.CENTER);
+        chatHeader.addView(chatTitle,new LinearLayout.LayoutParams(0,48,1));
+        Button info=makeButton();info.setText("معلومات");chatHeader.addView(info,new LinearLayout.LayoutParams(82,44));
+        list.addView(chatHeader);back.setOnClickListener(v->{if(realtime!=null)realtime.close();activeConversationId="";loadConversations();});
+        info.setOnClickListener(v->showConversationInfo(id,title));
+        LinearLayout messages=new LinearLayout(this);messages.setOrientation(1);messages.setPadding(10,12,10,12);messages.setBackground(chatWallpaper());currentMessagesView=messages;
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.addView(messages);
         list.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        EditText input=new EditText(this);input.setHint("اكتب رسالة");list.addView(input);
-        LinearLayout actions=new LinearLayout(this);
-        Button send=makeButton();send.setText("إرسال");send.setAllCaps(false);
-        Button attach=makeButton();attach.setText("صورة");attach.setAllCaps(false);
-        Button refresh=makeButton();refresh.setText("تحديث");refresh.setAllCaps(false);
-        actions.addView(send,new LinearLayout.LayoutParams(0,50,1));
-        actions.addView(attach,new LinearLayout.LayoutParams(0,50,1));
-        actions.addView(refresh,new LinearLayout.LayoutParams(0,50,1));list.addView(actions);
-        activeConversationId=id;
+        composer=inputForList("اكتب رسالة مشفّرة...", "");composer.setSingleLine(true);
+        LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.CENTER_VERTICAL);
+        Button attach=makeButton();attach.setText("صورة");
+        Button send=makeButton();send.setText("إرسال");styleButton(send,true);
+        actions.addView(attach,new LinearLayout.LayoutParams(88,48));
+        actions.addView(composer,new LinearLayout.LayoutParams(0,50,1));
+        actions.addView(send,new LinearLayout.LayoutParams(86,48));list.addView(actions);
         attach.setOnClickListener(v->{Intent pick=new Intent(Intent.ACTION_GET_CONTENT);pick.setType("image/*");startActivityForResult(Intent.createChooser(pick,"اختر صورة"),4102);});
-        Button back=makeButton();back.setText("رجوع للمحادثات");back.setAllCaps(false);
-        back.setOnClickListener(v->{if(realtime!=null)realtime.close();loadConversations();});list.addView(back);
-        send.setOnClickListener(v->{String value=input.getText().toString();if(!value.trim().isEmpty()){sendMessage(id,value);input.setText("");}});
-        refresh.setOnClickListener(v->loadMessages(id,messages));
+        send.setOnClickListener(v->{String value=composer.getText().toString().trim();if(!value.isEmpty()){sendMessage(id,replyPrefix+value);composer.setText("");replyPrefix="";}});
         loadMessages(id,messages);
     }
     private void loadMessages(String conversationId,LinearLayout target) {
@@ -519,6 +522,7 @@ public class MainActivity extends Activity {
                                                     if("image".equals(payload.optString("kind"))) {
                                                         TextView imageLabel=label((mine?"أنت: ":"الطرف الآخر: ")+"صورة — اضغط للعرض",14,Color.WHITE);
                                                         imageLabel.setPadding(14,12,14,12);imageLabel.setBackground(bg(mine?0xFF176B5E:0xFF1D4052));
+                                                        imageLabel.setOnLongClickListener(v->{showMessageActions(m,mine,key);return true;});
                                                         String objectPath=payload.getString("storage_path"),fileIv=payload.getString("file_iv");
                                                         imageLabel.setOnClickListener(v->api.download(objectPath,new SupabaseClient.BytesCallback(){
                                                             @Override public void success(byte[] encryptedBytes){
@@ -539,6 +543,8 @@ public class MainActivity extends Activity {
                                                         String body=payload.optString("text","[مرفق]");
                                                         TextView bubble=label((mine?"أنت: ":"الطرف الآخر: ")+body,15,Color.WHITE);
                                                         bubble.setPadding(14,12,14,12);bubble.setBackground(bg(mine?0xFF176B5E:0xFF1D4052));
+                                                        bubble.setGravity(mine?Gravity.RIGHT:Gravity.LEFT);
+                                                        bubble.setOnLongClickListener(v->{showMessageActions(m,mine,key);return true;});
                                                         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=8;target.addView(bubble,p);
                                                     }
                                                 }catch(Exception ignored){}
@@ -555,6 +561,37 @@ public class MainActivity extends Activity {
             }
             @Override public void failure(String error){runOnUiThread(()->toast(error));}
         });
+    }
+    private android.graphics.drawable.Drawable chatWallpaper() {
+        String wp=MirsalTheme.wallpaper(this);
+        int[] colors;
+        if("aurora".equals(wp))colors=new int[]{0xFF0F766E,0xFF312E81,0xFF0F172A};
+        else if("sunset".equals(wp))colors=new int[]{0xFF312E81,0xFF9D174D,0xFF7C2D12};
+        else if("mist".equals(wp))colors=new int[]{0xFF475569,0xFF1E293B,0xFF0B1120};
+        else return new android.graphics.drawable.ColorDrawable(MirsalTheme.background);
+        return new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors);
+    }
+    private void showConversationInfo(String id,String title) {
+        api.get("/rest/v1/conversation_members?select=user_id,role,profiles(display_name,uid)&conversation_id=eq."+id,new SupabaseClient.Callback(){
+            @Override public void success(JSONObject r){runOnUiThread(()->{
+                StringBuilder details=new StringBuilder(title).append("\n\nالأعضاء:");
+                JSONArray rows=r.optJSONArray("items");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null)continue;JSONObject p=row.optJSONObject("profiles");details.append("\n• ").append(p==null?"مستخدم":p.optString("display_name","مستخدم")).append("  #").append(p==null?"":p.optString("uid","")).append(" · ").append(row.optString("role","member"));}
+                new AlertDialog.Builder(MainActivity.this).setTitle("معلومات المحادثة").setMessage(details.toString()).setPositiveButton("إغلاق",null).show();
+            });}
+            @Override public void failure(String e){runOnUiThread(()->toast("تعذر تحميل معلومات المحادثة: "+e));}
+        });
+    }
+    private void showMessageActions(JSONObject message,boolean mine,SecretKey key) {
+        String[] actions=mine?new String[]{"رد","تعديل الرسالة","حذف للجميع"}:new String[]{"رد","إبلاغ عن الرسالة"};
+        new AlertDialog.Builder(this).setTitle("خيارات الرسالة").setItems(actions,(dialog,which)->{
+            if(which==0){try{JSONObject payload=new JSONObject(CryptoManager.decrypt(message.getString("ciphertext"),message.getString("iv"),key));String text=payload.optString("text","رسالة");replyPrefix="↪ "+text.substring(0,Math.min(70,text.length()))+"\n";if(composer!=null){composer.setText("");composer.setHint("اكتب ردك...");composer.requestFocus();}}catch(Exception e){toast("تعذر تجهيز الرد");}}
+            else if(mine&&which==1){try{JSONObject payload=new JSONObject(CryptoManager.decrypt(message.getString("ciphertext"),message.getString("iv"),key));EditText edit=new EditText(this);edit.setText(payload.optString("text",""));new AlertDialog.Builder(this).setTitle("تعديل الرسالة").setView(edit).setNegativeButton("إلغاء",null).setPositiveButton("حفظ",(d,w)->{
+                try{JSONObject encrypted=CryptoManager.encrypt(new JSONObject().put("text",edit.getText().toString()).toString(),key);JSONObject patch=new JSONObject();patch.put("ciphertext",encrypted.getString("ciphertext"));patch.put("iv",encrypted.getString("iv"));patch.put("edited_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",java.util.Locale.US).format(new java.util.Date()));api.patch("/rest/v1/messages?id=eq."+message.optString("id")+"&sender_id=eq."+userId,patch,new SupabaseClient.Callback(){@Override public void success(JSONObject r){runOnUiThread(()->loadMessages(activeConversationId,currentMessagesView));}@Override public void failure(String e){runOnUiThread(()->toast("تعذر تعديل الرسالة: "+e));}});
+                }catch(Exception e){toast(e.getMessage());}
+            }).show();}catch(Exception e){toast("تعذر قراءة الرسالة");}}
+            else if(mine){new AlertDialog.Builder(this).setTitle("حذف الرسالة").setMessage("هل تريد حذف هذه الرسالة للجميع؟").setNegativeButton("إلغاء",null).setPositiveButton("حذف",(d,w)->{try{JSONObject patch=new JSONObject();patch.put("deleted_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",java.util.Locale.US).format(new java.util.Date()));api.patch("/rest/v1/messages?id=eq."+message.optString("id")+"&sender_id=eq."+userId,patch,new SupabaseClient.Callback(){@Override public void success(JSONObject r){runOnUiThread(()->loadMessages(activeConversationId,currentMessagesView));}@Override public void failure(String e){runOnUiThread(()->toast("تعذر حذف الرسالة: "+e));}});}catch(Exception e){toast(e.getMessage());}}).show();}
+            else{try{JSONObject report=new JSONObject();report.put("reporter_id",userId);report.put("target_user_id",message.optString("sender_id"));report.put("message_id",message.optString("id"));report.put("conversation_id",activeConversationId);report.put("reason","other");report.put("note","بلاغ من تطبيق Android");api.post("/rest/v1/reports",report,new SupabaseClient.Callback(){@Override public void success(JSONObject r){runOnUiThread(()->toast("تم إرسال البلاغ للمراجعة"));}@Override public void failure(String e){runOnUiThread(()->toast("تعذر إرسال البلاغ: "+e));}});}catch(Exception e){toast(e.getMessage());}}
+        }).show();
     }
     private void sendMessage(String conversationId,String plain) {
         if(plain.trim().isEmpty())return;
@@ -574,7 +611,7 @@ public class MainActivity extends Activity {
                                     JSONObject row=new JSONObject();row.put("conversation_id",conversationId);row.put("sender_id",userId);
                                     row.put("type","text");row.put("ciphertext",encrypted.getString("ciphertext"));row.put("iv",encrypted.getString("iv"));
                                     api.post("/rest/v1/messages",row,new SupabaseClient.Callback(){
-                                        @Override public void success(JSONObject saved){runOnUiThread(()->{toast("تم إرسال الرسالة المشفّرة.");openConversation(conversationId,"المحادثة");});}
+                                        @Override public void success(JSONObject saved){runOnUiThread(()->{toast("تم إرسال الرسالة المشفّرة.");openConversation(conversationId,activeConversationTitle.isEmpty()?"المحادثة":activeConversationTitle);});}
                                         @Override public void failure(String error){runOnUiThread(()->toast("تعذر الإرسال: "+error));}
                                     });
                                 }catch(Exception e){runOnUiThread(()->toast("تعذر فك مفتاح المحادثة: "+e.getMessage()));}
