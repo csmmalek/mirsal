@@ -18,7 +18,7 @@ Implemented in this migration branch:
 - Native chat list, user search, direct chats, encrypted group creation, conversation info, realtime message subscriptions, reply shortcut, message editing/deletion/reporting, unread counters, and in-app notifications.
 - Encrypted image messages through the private `mirsal-media` bucket.
 - Text and image statuses, privacy control, status viewer and deletion through a separate private `mirsal-statuses` bucket.
-- Profile editing, blocked-user management, device-session registration/list/revocation, support tickets, notification history, and logout.
+- Profile name/handle/bio editing and private avatar storage, blocked-user management, device-session registration/list/revocation, support tickets, notification history, and logout.
 - Admin-only console for report moderation, support replies, app settings and audit history; admin identity is enforced by Supabase RLS.
 - Seven color themes, light/dark/automatic mode, local wallpaper, button styles, font scale, and sound preference.
 
