@@ -6,7 +6,7 @@ The Android client is a native Java application. It does not use WebView.
 
 - Arabic RTL authentication with Supabase email/password, sign-up metadata (display name and handle), email OTP verification, and password recovery email request.
 - Profile bootstrap, P-256 ECDH identity, password-derived AES-GCM private-key backup, ECDH/HKDF conversation-key wrapping, and AES-GCM message encryption.
-- Conversation list, user search by 5-digit Mirsal ID or handle, direct chats, encrypted group creation with per-member wrapped keys, realtime message refresh, and encrypted image attachments.
+- Conversation list, user search by 5-digit Mirsal ID or handle, direct chats and groups created atomically with per-member wrapped keys, realtime message refresh, and encrypted image attachments.
 - Native conversation header and information panel; reply shortcut, edit/delete own messages, and report incoming messages.
 - Text and image statuses, 24-hour expiry from the database, status privacy, status viewer, and status deletion.
 - Profile name/handle/bio editing and private avatar upload, blocked-user list/unblock, device-session list/revoke, support tickets, in-app notifications, and logout.
