@@ -39,6 +39,7 @@ public final class SupabaseClient {
     public void patch(String path, JSONObject body, Callback cb) { run("PATCH",path,body,cb); }
     public void delete(String path, Callback cb) { run("DELETE",path,null,cb); }
     public void rpc(String function,JSONObject body,Callback cb){run("POST","/rest/v1/rpc/"+function,body,cb);}
+    public void signOut(Callback cb){run("POST","/auth/v1/logout",new JSONObject(),cb);}
 
     private void run(String method,String path,JSONObject body,Callback cb) {
         new Thread(() -> {
