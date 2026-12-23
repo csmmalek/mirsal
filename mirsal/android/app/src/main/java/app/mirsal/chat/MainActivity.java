@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.graphics.BitmapFactory;
 import android.content.Intent;
 import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -41,6 +42,8 @@ public class MainActivity extends Activity {
     private String selectedStatusBg="#5D14DB";
     private EditText composer;
     private android.widget.ImageView profileAvatarView;
+    private byte[] pendingFileBytes;
+    private String pendingFileName="attachment",pendingFileMime="application/octet-stream";
     private boolean isAdmin=false;
     private final ArrayList<JSONObject> selectedGroupMembers=new ArrayList<>();
 
@@ -702,9 +705,52 @@ public class MainActivity extends Activity {
         actions.addView(attach,new LinearLayout.LayoutParams(88,48));
         actions.addView(composer,new LinearLayout.LayoutParams(0,50,1));
         actions.addView(send,new LinearLayout.LayoutParams(86,48));list.addView(actions);
-        attach.setOnClickListener(v->{Intent pick=new Intent(Intent.ACTION_GET_CONTENT);pick.setType("image/*");startActivityForResult(Intent.createChooser(pick,"اختر صورة"),4102);});
+        attach.setOnClickListener(v->showAttachmentChooser());
         send.setOnClickListener(v->{String value=composer.getText().toString().trim();if(!value.isEmpty()){sendMessage(id,replyPrefix+value);composer.setText("");replyPrefix="";}});
         loadMessages(id,messages);
+    }
+    private void showAttachmentChooser() {
+        new AlertDialog.Builder(this).setTitle("إرسال مرفق").setItems(new String[]{"صورة","ملف أو مستند"},(d,w)->{
+            Intent pick=new Intent(Intent.ACTION_GET_CONTENT);pick.addCategory(Intent.CATEGORY_OPENABLE);
+            if(w==0){pick.setType("image/*");startActivityForResult(Intent.createChooser(pick,"اختر صورة"),4102);}
+            else{pick.setType("*/*");startActivityForResult(Intent.createChooser(pick,"اختر ملفاً"),4105);}
+        }).show();
+    }
+    private String displayName(Uri uri) {
+        String name="attachment";try(android.database.Cursor cursor=getContentResolver().query(uri,null,null,null,null)){
+            if(cursor!=null&&cursor.moveToFirst()){int index=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(index>=0)name=cursor.getString(index);}
+        }catch(Exception ignored){}return name;
+    }
+    private void publishFileAttachment(Uri uri) {
+        if(activeConversationKey==null||activeConversationId.isEmpty()){toast("افتح المحادثة أولاً");return;}
+        new Thread(()->{
+            try{
+                java.io.InputStream in=getContentResolver().openInputStream(uri);if(in==null)throw new Exception("تعذرت قراءة الملف");
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] buffer=new byte[8192];int n;
+                while((n=in.read(buffer))!=-1){out.write(buffer,0,n);if(out.size()>15*1024*1024)throw new Exception("حجم الملف أكبر من 15 MB");}in.close();
+                byte[] plain=out.toByteArray();JSONObject encrypted=CryptoManager.encryptBytes(plain,activeConversationKey);
+                byte[] cipher=Base64.decode(encrypted.getString("ciphertext"),Base64.NO_WRAP);
+                String path=activeConversationId+"/"+userId+"/"+java.util.UUID.randomUUID().toString()+".enc";
+                String name=displayName(uri),mime=getContentResolver().getType(uri);if(mime==null)mime="application/octet-stream";final String fileMime=mime;
+                api.upload(path,cipher,"application/octet-stream",new SupabaseClient.Callback(){
+                    @Override public void success(JSONObject upload){try{
+                        JSONObject payload=new JSONObject();payload.put("kind","file");payload.put("storage_path",path);payload.put("file_iv",encrypted.getString("iv"));payload.put("file_name",name);payload.put("mime",fileMime);
+                        JSONObject outer=CryptoManager.encrypt(payload.toString(),activeConversationKey);
+                        JSONObject row=new JSONObject();row.put("conversation_id",activeConversationId);row.put("sender_id",userId);row.put("type","file");row.put("ciphertext",outer.getString("ciphertext"));row.put("iv",outer.getString("iv"));
+                        api.post("/rest/v1/messages",row,new SupabaseClient.Callback(){@Override public void success(JSONObject r){runOnUiThread(()->{toast("تم إرسال الملف مشفّراً");loadMessages(activeConversationId,currentMessagesView);});}@Override public void failure(String e){runOnUiThread(()->toast("تعذر إرسال الملف: "+e));}});
+                    }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}}
+                    @Override public void failure(String e){runOnUiThread(()->toast("تعذر رفع الملف: "+e));}
+                });
+            }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}
+        }).start();
+    }
+    private void downloadFileAttachment(String path,String iv,String name,String mime,SecretKey key) {
+        api.download(path,new SupabaseClient.BytesCallback(){
+            @Override public void success(byte[] encrypted){try{byte[] plain=CryptoManager.decryptBytes(encrypted,iv,key);pendingFileBytes=plain;pendingFileName=name;pendingFileMime=mime;
+                runOnUiThread(()->{Intent create=new Intent(Intent.ACTION_CREATE_DOCUMENT);create.addCategory(Intent.CATEGORY_OPENABLE);create.setType(mime);create.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(create,4106);});
+            }catch(Exception e){runOnUiThread(()->toast("تعذر فك تشفير الملف"));}}
+            @Override public void failure(String e){runOnUiThread(()->toast("تعذر تنزيل الملف: "+e));}
+        });
     }
     private void loadMessages(String conversationId,LinearLayout target) {
         target.removeAllViews();target.addView(label("جاري تحميل الرسائل...",13,0xFF9DB5C1));
@@ -733,7 +779,14 @@ public class MainActivity extends Activity {
                                                     }
                                                     String json=CryptoManager.decrypt(m.getString("ciphertext"),m.getString("iv"),key);
                                                     JSONObject payload=new JSONObject(json);
-                                                    if("image".equals(payload.optString("kind"))) {
+                                                    if("file".equals(payload.optString("kind"))) {
+                                                        TextView file=label("ملف · "+payload.optString("file_name","مرفق")+"\nاضغط لتنزيل الملف المشفّر",14,MirsalTheme.text);
+                                                        file.setPadding(14,12,14,12);file.setBackground(bg(mine?0xFF176B5E:0xFF1D4052));
+                                                        file.setOnLongClickListener(v->{showMessageActions(m,mine,key);return true;});
+                                                        String path=payload.optString("storage_path"),iv=payload.optString("file_iv"),name=payload.optString("file_name","attachment"),mime=payload.optString("mime","application/octet-stream");
+                                                        file.setOnClickListener(v->downloadFileAttachment(path,iv,name,mime,key));
+                                                        LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.bottomMargin=8;target.addView(file,fp);
+                                                    } else if("image".equals(payload.optString("kind"))) {
                                                         TextView imageLabel=label((mine?"أنت: ":"الطرف الآخر: ")+"صورة — اضغط للعرض",14,Color.WHITE);
                                                         imageLabel.setPadding(14,12,14,12);imageLabel.setBackground(bg(mine?0xFF176B5E:0xFF1D4052));
                                                         imageLabel.setOnLongClickListener(v->{showMessageActions(m,mine,key);return true;});
@@ -843,6 +896,8 @@ public class MainActivity extends Activity {
         if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
         if(requestCode==4103){publishStatusImage(data.getData());return;}
         if(requestCode==4104){publishAvatarImage(data.getData());return;}
+        if(requestCode==4105){publishFileAttachment(data.getData());return;}
+        if(requestCode==4106){if(pendingFileBytes!=null){try(java.io.OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out==null)throw new Exception("تعذر فتح الملف للحفظ");out.write(pendingFileBytes);pendingFileBytes=null;toast("تم حفظ الملف");}catch(Exception e){toast("تعذر حفظ الملف: "+e.getMessage());}}return;}
         if(requestCode!=4102)return;
         if(activeConversationKey==null||activeConversationId.isEmpty()){toast("افتح المحادثة أولاً");return;}
         Uri uri=data.getData();
