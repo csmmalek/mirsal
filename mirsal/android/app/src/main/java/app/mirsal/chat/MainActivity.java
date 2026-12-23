@@ -797,8 +797,8 @@ public class MainActivity extends Activity {
                 java.io.InputStream in=getContentResolver().openInputStream(uri);if(in==null)throw new Exception("تعذرت قراءة الصورة");
                 java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] buffer=new byte[8192];int n;
                 while((n=in.read(buffer))!=-1){out.write(buffer,0,n);if(out.size()>8*1024*1024)throw new Exception("حجم الصورة أكبر من 8 MB");}in.close();
-                String objectPath="statuses/"+userId+"/"+java.util.UUID.randomUUID().toString();
-                api.upload(objectPath,out.toByteArray(),mime,new SupabaseClient.Callback(){
+                String objectPath=userId+"/"+java.util.UUID.randomUUID().toString()+".img";
+                api.uploadStatus(objectPath,out.toByteArray(),mime,new SupabaseClient.Callback(){
                     @Override public void success(JSONObject upload){try{JSONObject row=new JSONObject();row.put("user_id",userId);row.put("type","image");row.put("text","");row.put("bg",selectedStatusBg);row.put("image_path",objectPath);api.post("/rest/v1/statuses",row,new SupabaseClient.Callback(){@Override public void success(JSONObject saved){runOnUiThread(()->{toast("تم نشر الصورة لمدة 24 ساعة");showStatuses();});}@Override public void failure(String e){runOnUiThread(()->toast("تعذر حفظ الحالة: "+e));}});}catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}}
                     @Override public void failure(String e){runOnUiThread(()->toast("تعذر رفع الصورة: "+e));}
                 });
@@ -808,7 +808,7 @@ public class MainActivity extends Activity {
     private void openStatus(JSONObject status) {
         String id=status.optString("id");boolean mine=userId.equals(status.optString("user_id"));
         if("image".equals(status.optString("type"))&&!status.optString("image_path").isEmpty()){
-            api.download(status.optString("image_path"),new SupabaseClient.BytesCallback(){
+            api.downloadStatus(status.optString("image_path"),new SupabaseClient.BytesCallback(){
                 @Override public void success(byte[] bytes){runOnUiThread(()->{android.widget.ImageView image=new android.widget.ImageView(MainActivity.this);image.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));image.setAdjustViewBounds(true);new AlertDialog.Builder(MainActivity.this).setView(image).setPositiveButton("إغلاق",null).setNegativeButton(mine?"حذف الحالة":"إبلاغ",(d,w)->{if(mine)deleteStatus(id);else toast("يمكنك الإبلاغ عن محتوى غير مناسب من خلال الدعم الفني");}).show();});}
                 @Override public void failure(String e){runOnUiThread(()->toast("تعذر عرض صورة الحالة: "+e));}
             });
@@ -822,7 +822,17 @@ public class MainActivity extends Activity {
         if(!mine)try{JSONObject view=new JSONObject();view.put("status_id",id);view.put("viewer_id",userId);api.post("/rest/v1/status_views",view,new SupabaseClient.Callback(){@Override public void success(JSONObject r){}@Override public void failure(String ignored){}});}catch(Exception ignored){}
     }
     private void deleteStatus(String id) {
-        new AlertDialog.Builder(this).setTitle("حذف الحالة").setMessage("هل تريد حذف هذه الحالة؟").setNegativeButton("إلغاء",null).setPositiveButton("حذف",(d,w)->api.delete("/rest/v1/statuses?id=eq."+id+"&user_id=eq."+userId,new SupabaseClient.Callback(){@Override public void success(JSONObject r){runOnUiThread(()->showStatuses());}@Override public void failure(String e){runOnUiThread(()->toast(e));}})).show();
+        new AlertDialog.Builder(this).setTitle("حذف الحالة").setMessage("هل تريد حذف هذه الحالة؟").setNegativeButton("إلغاء",null).setPositiveButton("حذف",(d,w)->{
+            api.get("/rest/v1/statuses?select=image_path&id=eq."+id+"&user_id=eq."+userId,new SupabaseClient.Callback(){
+                @Override public void success(JSONObject rows){String imagePath="";JSONArray items=rows.optJSONArray("items");if(items!=null&&items.length()>0)imagePath=items.optJSONObject(0).optString("image_path","");final String object=imagePath;
+                    api.delete("/rest/v1/statuses?id=eq."+id+"&user_id=eq."+userId,new SupabaseClient.Callback(){
+                        @Override public void success(JSONObject r){if(!object.isEmpty())api.deleteStatus(object,new SupabaseClient.Callback(){@Override public void success(JSONObject x){}@Override public void failure(String ignored){}});runOnUiThread(()->showStatuses());}
+                        @Override public void failure(String e){runOnUiThread(()->toast(e));}
+                    });
+                }
+                @Override public void failure(String e){runOnUiThread(()->toast("تعذر قراءة الحالة: "+e));}
+            });
+        }).show();
     }
     private void loadStatuses() {
         api.get("/rest/v1/statuses?select=id,user_id,type,text,bg,image_path,created_at,expires_at,profiles(display_name,uid)&order=created_at.desc&limit=100",new SupabaseClient.Callback(){
