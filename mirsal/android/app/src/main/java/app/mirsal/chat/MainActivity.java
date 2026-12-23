@@ -96,12 +96,13 @@ public class MainActivity extends Activity {
     private void initializeProfile(String mail,String pass) {
         try { wrapKey=CryptoManager.passwordWrapKey(mail,pass); }
         catch(Exception e){toast("تعذر تهيئة التشفير");return;}
-        api.get("/rest/v1/profiles?select=id,display_name,public_key&id=eq."+userId,new SupabaseClient.Callback(){
+        api.get("/rest/v1/profiles?select=id,display_name,public_key,status_privacy&id=eq."+userId,new SupabaseClient.Callback(){
             @Override public void success(JSONObject result) {
                 try {
                     JSONArray rows=result.optJSONArray("items");
                     if(rows==null||rows.length()==0){runOnUiThread(()->toast("ملف المستخدم غير موجود؛ أعد المحاولة"));return;}
                     JSONObject profile=rows.getJSONObject(0);
+                    statusPrivacy=profile.optString("status_privacy","contacts");
                     JSONObject publicKey=profile.optJSONObject("public_key");
                     if(publicKey==null||!publicKey.has("x")) createIdentity(mail);
                     else loadPrivateKey();
