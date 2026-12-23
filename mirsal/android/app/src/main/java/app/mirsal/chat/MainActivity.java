@@ -213,11 +213,12 @@ public class MainActivity extends Activity {
                         JSONObject me=result.getJSONArray("items").getJSONObject(0).getJSONObject("public_key");
                         JSONObject a=CryptoManager.wrapConversationKey(raw,privateJwk,me.toString());
                         JSONObject b=CryptoManager.wrapConversationKey(raw,privateJwk,otherPublic);
-                        JSONObject conversation=new JSONObject();conversation.put("type","direct");conversation.put("title",name);conversation.put("created_by",userId);
+                        String conversationId=java.util.UUID.randomUUID().toString();
+                        JSONObject conversation=new JSONObject();conversation.put("id",conversationId);conversation.put("type","direct");conversation.put("title",name);conversation.put("created_by",userId);
                         api.post("/rest/v1/conversations",conversation,new SupabaseClient.Callback(){
                             @Override public void success(JSONObject created){
                                 try {
-                                    JSONArray c=created.getJSONArray("items");String cid=c.getJSONObject(0).getString("id");
+                                    String cid=conversationId;
                                     JSONArray members=new JSONArray();
                                     members.put(member(cid,userId,a,userId));
                                     members.put(member(cid,otherId,b,userId));
