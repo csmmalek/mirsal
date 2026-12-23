@@ -4,7 +4,7 @@ create or replace function public.create_group(
   p_id uuid,
   p_title text,
   p_members jsonb
-) returns uuid
+) returns table(conversation_id uuid)
 language plpgsql
 security invoker
 set search_path = public
@@ -25,7 +25,7 @@ begin
   insert into conversation_members(conversation_id,user_id,wrapped_key,wrap_iv,wrapped_by,role)
   select p_id,x.user_id,x.wrapped_key,x.wrap_iv,v_uid,case when x.user_id=v_uid then 'admin' else 'member' end
   from jsonb_to_recordset(p_members) as x(user_id uuid,wrapped_key text,wrap_iv text);
-  return p_id;
+  return query select p_id;
 end;
 $$;
 revoke all on function public.create_group(uuid,text,jsonb) from public;
