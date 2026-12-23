@@ -77,9 +77,9 @@ public class MainActivity extends Activity {
         TextView hint=label(signup?"أدخل بياناتك للبدء":"سجّل الدخول للمتابعة إلى محادثاتك",13,MirsalTheme.muted);hint.setGravity(Gravity.RIGHT);
         LinearLayout.LayoutParams hintLp=new LinearLayout.LayoutParams(-1,-2);hintLp.bottomMargin=14;panel.addView(hint,hintLp);
         LinearLayout outer=root;root=panel;email=input("البريد الإلكتروني",33);password=input("كلمة المرور",129);
-        submit=new Button(this);submit.setText(signup?"إنشاء الحساب":"تسجيل الدخول");styleButton(submit,true);
+        submit=makeButton();submit.setText(signup?"إنشاء الحساب":"تسجيل الدخول");styleButton(submit,true);
         LinearLayout.LayoutParams submitLp=new LinearLayout.LayoutParams(-1,54);submitLp.topMargin=8;panel.addView(submit,submitLp);root=outer;
-        toggle=new Button(this);toggle.setAllCaps(false);toggle.setBackgroundColor(Color.TRANSPARENT);
+        toggle=makeButton();toggle.setAllCaps(false);toggle.setBackgroundColor(Color.TRANSPARENT);
         toggle.setTextColor(MirsalTheme.accentLight);toggle.setText(signup?"لدي حساب بالفعل":"ليس لديك حساب؟ أنشئ حساباً");
         root.addView(toggle,new LinearLayout.LayoutParams(-1,52));
         progress=new ProgressBar(this);progress.setVisibility(View.GONE);root.addView(progress);
@@ -175,7 +175,7 @@ public class MainActivity extends Activity {
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         TextView logo=label("مِرسال",28,Color.WHITE);logo.setTypeface(null,Typeface.BOLD);
         header.addView(logo,new LinearLayout.LayoutParams(0,52,1));
-        Button settings=new Button(this);settings.setText("الإعدادات");styleButton(settings,false);
+        Button settings=makeButton();settings.setText("الإعدادات");styleButton(settings,false);
         header.addView(settings,new LinearLayout.LayoutParams(-2,46));settings.setOnClickListener(v->showSettings(mail));
         root.addView(header);root.addView(label(mail,13,MirsalTheme.muted));
         LinearLayout tabs=new LinearLayout(this);tabs.setPadding(0,14,0,14);
@@ -184,12 +184,12 @@ public class MainActivity extends Activity {
         list=new LinearLayout(this);list.setOrientation(1);list.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         ScrollView scroll=new ScrollView(this);scroll.addView(list);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        Button logout=new Button(this);logout.setText("تسجيل الخروج");styleButton(logout,false);
+        Button logout=makeButton();logout.setText("تسجيل الخروج");styleButton(logout,false);
         logout.setOnClickListener(v->{if(realtime!=null)realtime.close();api.clear();privateJwk="";wrapKey=null;signup=false;authScreen();});root.addView(logout);
         loadConversations();
     }
     private void addTab(LinearLayout parent,String name,Runnable action) {
-        Button b=new Button(this);b.setText(name);styleButton(b,false);
+        Button b=makeButton();b.setText(name);styleButton(b,false);
         LinearLayout.LayoutParams tabLp=new LinearLayout.LayoutParams(0,48,1);tabLp.setMargins(3,0,3,0);parent.addView(b,tabLp);
         b.setOnClickListener(v->action.run());
     }
@@ -205,11 +205,11 @@ public class MainActivity extends Activity {
             TextView swatch=label("●",24,MirsalTheme.previewAccent(name));card.addView(swatch,new LinearLayout.LayoutParams(42,-2));
             TextView label=label(name,16,Color.WHITE);label.setTypeface(null,Typeface.BOLD);card.addView(label,new LinearLayout.LayoutParams(0,-2,1));
             TextView state=label(name.equals(MirsalTheme.currentName())?"مفعّل":"اختيار",12,name.equals(MirsalTheme.currentName())?MirsalTheme.accentLight:MirsalTheme.muted);card.addView(state);
-            card.setOnClickListener(v->{MirsalTheme.select(this,chosen);applySystemColors();home(mail);showSettings(mail);});
+            card.setOnClickListener(v->{MirsalTheme.select(this,chosen);applySystemColors();home(mail);});
         }
         TextView section=label("الحساب",18,Color.WHITE);section.setTypeface(null,Typeface.BOLD);
         LinearLayout.LayoutParams secLp=new LinearLayout.LayoutParams(-1,-2);secLp.topMargin=14;secLp.bottomMargin=8;list.addView(section,secLp);
-        Button logout=new Button(this);logout.setText("تسجيل الخروج");styleButton(logout,false);list.addView(logout,new LinearLayout.LayoutParams(-1,50));
+        Button logout=makeButton();logout.setText("تسجيل الخروج");styleButton(logout,false);list.addView(logout,new LinearLayout.LayoutParams(-1,50));
         logout.setOnClickListener(v->{if(realtime!=null)realtime.close();api.clear();privateJwk="";wrapKey=null;signup=false;authScreen();});
     }
 
@@ -223,7 +223,7 @@ public class MainActivity extends Activity {
                     JSONObject row=rows.optJSONObject(i),conv=row==null?null:row.optJSONObject("conversations");
                     if(conv==null)continue;
                     String id=conv.optString("id"),title=conv.optString("title","محادثة");
-                    Button item=new Button(MainActivity.this);styleButton(item,false);item.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+                    Button item=makeButton();styleButton(item,false);item.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
                     item.setText(title+"    "+(row.optInt("unread_count")>0?"("+row.optInt("unread_count")+")":""));
                     item.setOnClickListener(v->openConversation(id,title));
                     list.addView(item,new LinearLayout.LayoutParams(-1,58));
@@ -234,7 +234,7 @@ public class MainActivity extends Activity {
     }
     private void showSearch() {
         list.removeAllViews();EditText q=new EditText(this);q.setSingleLine(true);q.setHint("ابحث بالمعرّف أو اسم المستخدم");
-        list.addView(q);Button search=new Button(this);search.setText("بحث");search.setAllCaps(false);list.addView(search);
+        list.addView(q);Button search=makeButton();search.setText("بحث");search.setAllCaps(false);list.addView(search);
         styleButton(search,true);search.setOnClickListener(v->searchUsers(q.getText().toString().trim()));
     }
     private void searchUsers(String query) {
@@ -247,7 +247,7 @@ public class MainActivity extends Activity {
                 if(rows==null||rows.length()==0){list.addView(label("لم يتم العثور على مستخدم.",15,0xFFB9D1DC));return;}
                 for(int i=0;i<rows.length();i++){
                     JSONObject p=rows.optJSONObject(i);if(p==null||p.optString("id").equals(userId))continue;
-                    Button b=new Button(MainActivity.this);styleButton(b,false);
+                    Button b=makeButton();styleButton(b,false);
                     b.setText(p.optString("display_name")+"  ·  "+p.optString("uid"));
                     String id=p.optString("id"),name=p.optString("display_name"),pub=p.optJSONObject("public_key")==null?"{}":p.optJSONObject("public_key").toString();
                     b.setOnClickListener(v->createDirect(id,name,pub));list.addView(b);
@@ -322,15 +322,15 @@ public class MainActivity extends Activity {
         list.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         EditText input=new EditText(this);input.setHint("اكتب رسالة");list.addView(input);
         LinearLayout actions=new LinearLayout(this);
-        Button send=new Button(this);send.setText("إرسال");send.setAllCaps(false);
-        Button attach=new Button(this);attach.setText("صورة");attach.setAllCaps(false);
-        Button refresh=new Button(this);refresh.setText("تحديث");refresh.setAllCaps(false);
+        Button send=makeButton();send.setText("إرسال");send.setAllCaps(false);
+        Button attach=makeButton();attach.setText("صورة");attach.setAllCaps(false);
+        Button refresh=makeButton();refresh.setText("تحديث");refresh.setAllCaps(false);
         actions.addView(send,new LinearLayout.LayoutParams(0,50,1));
         actions.addView(attach,new LinearLayout.LayoutParams(0,50,1));
         actions.addView(refresh,new LinearLayout.LayoutParams(0,50,1));list.addView(actions);
         activeConversationId=id;
         attach.setOnClickListener(v->{Intent pick=new Intent(Intent.ACTION_GET_CONTENT);pick.setType("image/*");startActivityForResult(Intent.createChooser(pick,"اختر صورة"),4102);});
-        Button back=new Button(this);back.setText("رجوع للمحادثات");back.setAllCaps(false);
+        Button back=makeButton();back.setText("رجوع للمحادثات");back.setAllCaps(false);
         back.setOnClickListener(v->{if(realtime!=null)realtime.close();loadConversations();});list.addView(back);
         send.setOnClickListener(v->{String value=input.getText().toString();if(!value.trim().isEmpty()){sendMessage(id,value);input.setText("");}});
         refresh.setOnClickListener(v->loadMessages(id,messages));
@@ -493,8 +493,8 @@ public class MainActivity extends Activity {
     private void showStatuses() {
         list.removeAllViews();list.addView(label("الحالات",20,Color.WHITE));
         EditText text=new EditText(this);text.setHint("اكتب حالة جديدة");list.addView(text);
-        Button publish=new Button(this);publish.setText("نشر الحالة");publish.setAllCaps(false);list.addView(publish);
-        Button privacy=new Button(this);privacy.setAllCaps(false);
+        Button publish=makeButton();publish.setText("نشر الحالة");publish.setAllCaps(false);list.addView(publish);
+        Button privacy=makeButton();privacy.setAllCaps(false);
         privacy.setText(statusPrivacy.equals("contacts")?"الخصوصية: جهات الاتصال":"الخصوصية: لا أحد");
         list.addView(privacy);
         privacy.setOnClickListener(v->{
