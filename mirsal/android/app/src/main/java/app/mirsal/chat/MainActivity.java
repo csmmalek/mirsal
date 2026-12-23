@@ -484,24 +484,19 @@ public class MainActivity extends Activity {
             api.get("/rest/v1/profiles?select=public_key&id=eq."+userId,new SupabaseClient.Callback(){
                 @Override public void success(JSONObject meRows){try{
                     String mePublic=meRows.getJSONArray("items").getJSONObject(0).getJSONObject("public_key").toString();
-                    JSONArray members=new JSONArray();members.put(member(cid,userId,CryptoManager.wrapConversationKey(raw,privateJwk,mePublic),userId));
-                    for(JSONObject user:selected){JSONObject wrapped=CryptoManager.wrapConversationKey(raw,privateJwk,user.getString("public_key"));members.put(member(cid,user.getString("id"),wrapped,userId));}
-                    JSONObject conversation=new JSONObject();conversation.put("id",cid);conversation.put("type","group");conversation.put("title",title);conversation.put("created_by",userId);
-                    api.post("/rest/v1/conversations",conversation,new SupabaseClient.Callback(){
-                        @Override public void success(JSONObject created){insertGroupMember(cid,members,0,title);}
+                    JSONArray members=new JSONArray();
+                    JSONObject own=CryptoManager.wrapConversationKey(raw,privateJwk,mePublic);
+                    members.put(new JSONObject().put("user_id",userId).put("wrapped_key",own.getString("ciphertext")).put("wrap_iv",own.getString("iv")));
+                    for(JSONObject user:selected){JSONObject wrapped=CryptoManager.wrapConversationKey(raw,privateJwk,user.getString("public_key"));members.put(new JSONObject().put("user_id",user.getString("id")).put("wrapped_key",wrapped.getString("ciphertext")).put("wrap_iv",wrapped.getString("iv")));}
+                    JSONObject body=new JSONObject();body.put("p_id",cid);body.put("p_title",title);body.put("p_members",members);
+                    api.rpc("create_group",body,new SupabaseClient.Callback(){
+                        @Override public void success(JSONObject created){runOnUiThread(()->{selectedGroupMembers.clear();toast("تم إنشاء المجموعة المشفّرة");openConversation(cid,title);});}
                         @Override public void failure(String e){runOnUiThread(()->toast("تعذر إنشاء المجموعة: "+e));}
                     });
                 }catch(Exception e){runOnUiThread(()->toast("تعذر تجهيز مفاتيح المجموعة: "+e.getMessage()));}}
                 @Override public void failure(String e){runOnUiThread(()->toast(e));}
             });
         }catch(Exception e){toast(e.getMessage());}
-    }
-    private void insertGroupMember(String cid,JSONArray members,int index,String title) {
-        if(index>=members.length()){runOnUiThread(()->{selectedGroupMembers.clear();openConversation(cid,title);});return;}
-        api.post("/rest/v1/conversation_members",members.optJSONObject(index),new SupabaseClient.Callback(){
-            @Override public void success(JSONObject r){insertGroupMember(cid,members,index+1,title);}
-            @Override public void failure(String e){api.delete("/rest/v1/conversations?id=eq."+cid,new SupabaseClient.Callback(){@Override public void success(JSONObject z){}@Override public void failure(String ignored){}});runOnUiThread(()->toast("لم تكتمل إضافة أعضاء المجموعة؛ أُلغي الإنشاء: "+e));}
-        });
     }
     private void createDirect(String otherId,String name,String otherPublic) {
         try {
