@@ -19,44 +19,58 @@ public final class SupabaseClient {
     public void auth(String email, String password, boolean signup, Callback cb) {
         new Thread(() -> {
             try {
-                JSONObject b = new JSONObject();
-                b.put("email", email);
-                b.put("password", password);
-                JSONObject result = request("POST", signup ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password", b);
+                JSONObject b = new JSONObject(); b.put("email", email); b.put("password", password);
+                JSONObject result = request("POST", signup ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password", b, null);
                 cb.success(result);
-            } catch (Exception e) { cb.failure(e.getMessage() == null ? "تعذر الاتصال" : e.getMessage()); }
+            } catch (Exception e) { cb.failure(message(e)); }
         }).start();
     }
 
-    private JSONObject request(String method, String path, JSONObject body) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(URL_BASE + path).openConnection();
-        c.setRequestMethod(method);
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(20000);
-        c.setRequestProperty("apikey", KEY);
-        c.setRequestProperty("Content-Type", "application/json");
-        if (body != null) {
+    public void get(String path, Callback cb) { run("GET",path,null,cb); }
+    public void post(String path, JSONObject body, Callback cb) { run("POST",path,body,cb); }
+    public void patch(String path, JSONObject body, Callback cb) { run("PATCH",path,body,cb); }
+
+    private void run(String method,String path,JSONObject body,Callback cb) {
+        new Thread(() -> {
+            try { cb.success(request(method,path,body,token())); }
+            catch (Exception e) { cb.failure(message(e)); }
+        }).start();
+    }
+
+    private String message(Exception e) { return e.getMessage()==null ? "تعذر الاتصال بالخادم" : e.getMessage(); }
+
+    private JSONObject request(String method,String path,JSONObject body,String access) throws Exception {
+        HttpURLConnection c=(HttpURLConnection)new URL(URL_BASE+path).openConnection();
+        c.setRequestMethod(method); c.setConnectTimeout(15000); c.setReadTimeout(20000);
+        c.setRequestProperty("apikey",KEY); c.setRequestProperty("Accept","application/json");
+        c.setRequestProperty("Content-Type","application/json");
+        if(access!=null && !access.isEmpty()) c.setRequestProperty("Authorization","Bearer "+access);
+        if(body!=null) {
             c.setDoOutput(true);
-            try (OutputStream out = c.getOutputStream()) { out.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+            try(OutputStream out=c.getOutputStream()) { out.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
         }
-        int status = c.getResponseCode();
-        InputStream in = status >= 200 && status < 300 ? c.getInputStream() : c.getErrorStream();
-        StringBuilder data = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-            String line; while ((line = reader.readLine()) != null) data.append(line);
+        int status=c.getResponseCode();
+        InputStream in=status>=200 && status<300 ? c.getInputStream() : c.getErrorStream();
+        StringBuilder data=new StringBuilder();
+        if(in!=null) try(BufferedReader reader=new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8))) {
+            String line; while((line=reader.readLine())!=null) data.append(line);
         }
         c.disconnect();
-        JSONObject json = data.length() == 0 ? new JSONObject() : new JSONObject(data.toString());
-        if (status < 200 || status >= 300)
-            throw new Exception(json.optString("msg", json.optString("message", json.optString("error_description", "خطأ " + status))));
-        return json;
+        String raw=data.toString();
+        if(status<200 || status>=300) {
+            String msg="خطأ "+status;
+            try { JSONObject err=new JSONObject(raw); msg=err.optString("msg",err.optString("message",err.optString("error_description",err.optString("error",msg)))); } catch(Exception ignored) {}
+            throw new Exception(msg);
+        }
+        if(raw.startsWith("[")) { JSONObject wrapper=new JSONObject(); wrapper.put("items",new org.json.JSONArray(raw)); return wrapper; }
+        return raw.isEmpty()?new JSONObject():new JSONObject(raw);
     }
 
     public void save(JSONObject data) throws Exception {
-        context.getSharedPreferences(PREF, 0).edit()
-            .putString("access", data.getString("access_token"))
-            .putString("refresh", data.optString("refresh_token", "")).apply();
+        context.getSharedPreferences(PREF,0).edit().putString("access",data.getString("access_token"))
+            .putString("refresh",data.optString("refresh_token","")).apply();
     }
-    public boolean hasSession() { return !context.getSharedPreferences(PREF, 0).getString("access", "").isEmpty(); }
-    public void clear() { context.getSharedPreferences(PREF, 0).edit().clear().apply(); }
+    public String token() { return context.getSharedPreferences(PREF,0).getString("access",""); }
+    public boolean hasSession() { return !token().isEmpty(); }
+    public void clear() { context.getSharedPreferences(PREF,0).edit().clear().apply(); }
 }
