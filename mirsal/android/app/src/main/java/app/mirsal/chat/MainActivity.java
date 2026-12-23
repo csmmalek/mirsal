@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.media.MediaRecorder;
 import android.media.MediaPlayer;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.BitmapFactory;
@@ -685,7 +687,7 @@ public class MainActivity extends Activity {
         realtime=new RealtimeClient();
         try { JSONObject read=new JSONObject();read.put("unread_count",0);api.patch("/rest/v1/conversation_members?conversation_id=eq."+id+"&user_id=eq."+userId,read,new SupabaseClient.Callback(){@Override public void success(JSONObject r){} @Override public void failure(String e){}}); } catch(Exception ignored) {}
         realtime.connect(id,api.token(),userId,new RealtimeClient.Listener(){
-            @Override public void onChange(){runOnUiThread(()->{if(currentMessagesView!=null)loadMessages(id,currentMessagesView);});}
+            @Override public void onChange(){runOnUiThread(()->{playNotificationSound();if(currentMessagesView!=null)loadMessages(id,currentMessagesView);});}
             @Override public void onState(String state){}
         });
         activeConversationId=id;activeConversationTitle=title;replyPrefix="";
@@ -740,6 +742,14 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults) {
         super.onRequestPermissionsResult(requestCode,permissions,grantResults);
         if(requestCode==4201){if(grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)startAudioRecording();else toast("يلزم السماح بالميكروفون لتسجيل رسالة صوتية");}
+    }
+    private void playNotificationSound() {
+        if(!MirsalTheme.soundEnabled(this))return;
+        try{
+            ToneGenerator tone=new ToneGenerator(AudioManager.STREAM_NOTIFICATION,55);
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP2,130);
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(tone::release,260);
+        }catch(Exception ignored){}
     }
     private void showAttachmentChooser() {
         new AlertDialog.Builder(this).setTitle("إرسال مرفق").setItems(new String[]{"صورة","ملف أو مستند"},(d,w)->{
