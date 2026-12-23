@@ -411,30 +411,31 @@ public class MainActivity extends Activity {
     }
 
     private void loadConversations() {
-        if(list==null)return;list.removeAllViews();list.addView(label("جاري تحميل المحادثات...",15,0xFFB9D1DC));
+        if(list==null)return;
+        list.removeAllViews();list.addView(label("جاري تحميل المحادثات...",15,MirsalTheme.muted));
         api.get("/rest/v1/conversation_members?select=conversation_id,unread_count,last_message_at,conversations(id,title,type,updated_at)&user_id=eq."+userId+"&order=last_message_at.desc",new SupabaseClient.Callback(){
             @Override public void success(JSONObject result){runOnUiThread(()->{
                 list.removeAllViews();JSONArray rows=result.optJSONArray("items");
-                if(rows==null||rows.length()==0){list.addView(label("لا توجد محادثات بعد. ابدأ محادثة من جهات الاتصال.",15,0xFFB9D1DC));return;}
+                if(rows==null||rows.length()==0){list.addView(label("لا توجد محادثات بعد. ابدأ محادثة من جهات الاتصال.",15,MirsalTheme.muted));return;}
                 for(int i=0;i<rows.length();i++){
-                    JSONObject row=rows.optJSONObject(i),conv=row==null?null:row.optJSONObject("conversations");
-                    if(conv==null)continue;
+                    JSONObject row=rows.optJSONObject(i),conv=row==null?null:row.optJSONObject("conversations");if(conv==null)continue;
                     String id=conv.optString("id"),title=conv.optString("title","محادثة");
                     LinearLayout item=new LinearLayout(MainActivity.this);item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(12,8,12,8);item.setBackground(bg(0xFF1D4052));
                     LinearLayout.LayoutParams itemLp=new LinearLayout.LayoutParams(-1,72);itemLp.bottomMargin=8;list.addView(item,itemLp);
                     TextView avatar=label(title.isEmpty()?"م":title.substring(0,1),20,Color.WHITE);avatar.setGravity(Gravity.CENTER);
                     GradientDrawable avatarBg=new GradientDrawable();avatarBg.setColor(MirsalTheme.accentDark);avatarBg.setShape(GradientDrawable.OVAL);avatar.setBackground(avatarBg);
                     item.addView(avatar,new LinearLayout.LayoutParams(48,48));
-                    LinearLayout details=new LinearLayout(MainActivity.this);details.setOrientation(1);details.setPadding(12,0,10,0);
-                    item.addView(details,new LinearLayout.LayoutParams(0,-2,1));
+                    LinearLayout details=new LinearLayout(MainActivity.this);details.setOrientation(1);details.setPadding(12,0,10,0);item.addView(details,new LinearLayout.LayoutParams(0,-2,1));
                     TextView name=label(title,15,MirsalTheme.text);name.setTypeface(null,Typeface.BOLD);details.addView(name);
-                    String time=row.optString("last_message_at","");TextView last=label(time.isEmpty()?"ابدأ محادثة جديدة":"آخر نشاط · "+time,11,MirsalTheme.muted);details.addView(last);
-                    int unread=row.optInt("unread_count");
-                    if(unread>0){TextView badge=label(unread>99?"99+":String.valueOf(unread),12,Color.WHITE);badge.setGravity(Gravity.CENTER);GradientDrawable badgeBg=new GradientDrawable();badgeBg.setColor(MirsalTheme.accent);badgeBg.setCornerRadius(40);badge.setBackground(badgeBg);item.addView(badge,new LinearLayout.LayoutParams(34,34));}
+                    String time=row.optString("last_message_at","");details.addView(label(time.isEmpty()?"ابدأ محادثة جديدة":"آخر نشاط · "+time,11,MirsalTheme.muted));
+                    int unread=row.optInt("unread_count");if(unread>0){TextView badge=label(unread>99?"99+":String.valueOf(unread),12,Color.WHITE);badge.setGravity(Gravity.CENTER);GradientDrawable badgeBg=new GradientDrawable();badgeBg.setColor(MirsalTheme.accent);badgeBg.setCornerRadius(40);badge.setBackground(badgeBg);item.addView(badge,new LinearLayout.LayoutParams(34,34));}
                     item.setOnClickListener(v->openConversation(id,title));
                 }
             });}
-            @Override public void failure(String message){runOnUiThread(()->{list.    private void showSearch() {
+            @Override public void failure(String message){runOnUiThread(()->{list.removeAllViews();list.addView(label("تعذر تحميل المحادثات: "+message,14,0xFFFFB0A0));});}
+        });
+    }
+    private void showSearch() {
         list.removeAllViews();selectedGroupMembers.clear();
         TextView title=label("جهات الاتصال",22,MirsalTheme.text);title.setTypeface(null,Typeface.BOLD);list.addView(title);
         EditText q=inputForList("ابحث بالمعرّف أو اسم المستخدم","");q.setSingleLine(true);
@@ -466,7 +467,7 @@ public class MainActivity extends Activity {
                 }
                 Button group=makeButton();group.setText("إنشاء مجموعة بالأعضاء المختارين ("+selectedGroupMembers.size()+")");styleButton(group,true);list.addView(group,new LinearLayout.LayoutParams(-1,48));group.setOnClickListener(v->createGroupDialog());
             });}
-            @Override public void failure(String message){runOnUiThread(()->toast(message));}
+            @Override public void failure(String message){runOnUiThread(()->{list.removeAllViews();toast(message);});}
         });
     }
     private void createGroupDialog() {
@@ -478,13 +479,12 @@ public class MainActivity extends Activity {
         }).show();
     }
     private void createGroup(String title,ArrayList<JSONObject> selected) {
-        try {
+        try{
             byte[] raw=CryptoManager.randomConversationKey();String cid=java.util.UUID.randomUUID().toString();
             api.get("/rest/v1/profiles?select=public_key&id=eq."+userId,new SupabaseClient.Callback(){
                 @Override public void success(JSONObject meRows){try{
                     String mePublic=meRows.getJSONArray("items").getJSONObject(0).getJSONObject("public_key").toString();
-                    JSONArray members=new JSONArray();JSONObject own=CryptoManager.wrapConversationKey(raw,privateJwk,mePublic);
-                    members.put(member(cid,userId,own,userId));
+                    JSONArray members=new JSONArray();members.put(member(cid,userId,CryptoManager.wrapConversationKey(raw,privateJwk,mePublic),userId));
                     for(JSONObject user:selected){JSONObject wrapped=CryptoManager.wrapConversationKey(raw,privateJwk,user.getString("public_key"));members.put(member(cid,user.getString("id"),wrapped,userId));}
                     JSONObject conversation=new JSONObject();conversation.put("id",cid);conversation.put("type","group");conversation.put("title",title);conversation.put("created_by",userId);
                     api.post("/rest/v1/conversations",conversation,new SupabaseClient.Callback(){
@@ -500,10 +500,7 @@ public class MainActivity extends Activity {
         if(index>=members.length()){runOnUiThread(()->{selectedGroupMembers.clear();openConversation(cid,title);});return;}
         api.post("/rest/v1/conversation_members",members.optJSONObject(index),new SupabaseClient.Callback(){
             @Override public void success(JSONObject r){insertGroupMember(cid,members,index+1,title);}
-            @Override public void failure(String e){api.delete("/rest/v1/conversations?id=eq."+cid,new SupabaseClient.Callback(){@Override public void success(JSONObject z){}@Override public void failure(String ignored){}});runOnUiThread(()->toast("لم تكتمل إضافة أعضاء المجموعة، أُلغي الإنشاء: "+e));}
-        });
-    }
-        @Override public void failure(String message){runOnUiThread(()->toast(message));}
+            @Override public void failure(String e){api.delete("/rest/v1/conversations?id=eq."+cid,new SupabaseClient.Callback(){@Override public void success(JSONObject z){}@Override public void failure(String ignored){}});runOnUiThread(()->toast("لم تكتمل إضافة أعضاء المجموعة؛ أُلغي الإنشاء: "+e));}
         });
     }
     private void createDirect(String otherId,String name,String otherPublic) {
