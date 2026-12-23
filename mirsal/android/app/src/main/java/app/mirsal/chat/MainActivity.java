@@ -181,7 +181,7 @@ public class MainActivity extends Activity {
     private void initializeProfile(String mail,String pass) {
         try { wrapKey=CryptoManager.passwordWrapKey(mail,pass); }
         catch(Exception e){toast("تعذر تهيئة التشفير");return;}
-        api.get("/rest/v1/profiles?select=id,display_name,public_key,status_privacy&id=eq."+userId,new SupabaseClient.Callback(){
+        api.get("/rest/v1/profiles?select=id,uid,handle,display_name,bio,avatar_path,public_key,status_privacy,banned,last_seen&id=eq."+userId,new SupabaseClient.Callback(){
             @Override public void success(JSONObject result) {
                 try {
                     JSONArray rows=result.optJSONArray("items");
@@ -189,6 +189,7 @@ public class MainActivity extends Activity {
                     JSONObject profile=rows.getJSONObject(0);
                     currentProfile=profile;currentMail=mail;
                     statusPrivacy=profile.optString("status_privacy","contacts");
+                    if(profile.optBoolean("banned")){runOnUiThread(()->toast("تم تقييد هذا الحساب. تواصل مع الدعم الفني."));api.signOut(new SupabaseClient.Callback(){@Override public void success(JSONObject r){api.clear();}@Override public void failure(String e){api.clear();}});return;}
                     JSONObject publicKey=profile.optJSONObject("public_key");
                     if(publicKey==null||!publicKey.has("x")) createIdentity(mail);
                     else loadPrivateKey();
