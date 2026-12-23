@@ -73,7 +73,7 @@ public final class SupabaseClient {
         if(status<200 || status>=300) {
             String msg="خطأ "+status;
             try { JSONObject err=new JSONObject(raw); msg=err.optString("msg",err.optString("message",err.optString("error_description",err.optString("error",msg)))); } catch(Exception ignored) {}
-            throw new Exception(msg);
+            throw new Exception(status+": "+msg);
         }
         if(raw.startsWith("[")) { JSONObject wrapper=new JSONObject(); wrapper.put("items",new org.json.JSONArray(raw)); return wrapper; }
         return raw.isEmpty()?new JSONObject():new JSONObject(raw);
