@@ -9,22 +9,29 @@
 - The previous Cloudflare deployment is intentionally left untouched.
 
 ## Android client
-The Android module is now a native Java application, not a WebView wrapper.
+
+The Android module is a native Java application, not a WebView wrapper.
 
 Implemented in this migration branch:
-- Arabic native sign-in and sign-up screens.
-- Supabase Auth session persistence and token refresh.
-- Profile bootstrap on sign-up.
-- Device-side P-256 ECDH identity keys.
-- Password-derived AES-GCM protection for the private-key backup.
-- ECDH/HKDF conversation-key wrapping and AES-256-GCM message encryption.
-- User search by 5-digit Mirsal ID or handle.
-- Direct conversation creation and encrypted text messages.
-- Conversation history loading.
-- Supabase Realtime message subscriptions and heartbeat.
-- Unread counters and in-app notifications.
-- Encrypted image upload/download through private Supabase Storage.
+- Native Arabic login and registration, Supabase Auth, sign-up profile metadata, email OTP verification, and password recovery email request.
+- Profile bootstrap, device-side P-256 ECDH identity keys, password-derived AES-GCM private-key backup, ECDH/HKDF conversation-key wrapping, and AES-256-GCM message encryption.
+- Native chat list, user search, direct chats, encrypted group creation, conversation info, realtime message subscriptions, reply shortcut, message editing/deletion/reporting, unread counters, and in-app notifications.
+- Encrypted image messages through the private `mirsal-media` bucket.
+- Text and image statuses, privacy control, status viewer and deletion through a separate private `mirsal-statuses` bucket.
+- Profile editing, blocked-user management, device-session registration/list/revocation, support tickets, notification history, and logout.
+- Seven color themes, light/dark/automatic mode, local wallpaper, button styles, font scale, and sound preference.
 
+## Remaining production work
+
+- Native voice/video calls and TURN relay configuration.
+- FCM push delivery and push-token lifecycle.
+- Google sign-in and the admin setup-code flow.
+- Full group administration and role/member management.
+- Audio recording, general file attachments, emoji/reaction picker, full typing/presence, and delivery/read receipts.
+- Full status view receipts and account deletion flow.
+- Admin/developer dashboard parity.
+- Account recovery/device-transfer hardening, key rotation, and forward secrecy.
+- Physical-device and two-account end-to-end tests. A successful GitHub Actions build is compilation evidence only, not a runtime test.
 ## Security
 - Only the Supabase publishable key is embedded in the Android client. No service-role key is shipped.
 - RLS is enabled on all public application tables.
