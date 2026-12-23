@@ -49,11 +49,12 @@ public class MainActivity extends Activity {
         else if(color==0xFF1D4052)resolved=MirsalTheme.surface;
         else if(color==0xFF159B82)resolved=MirsalTheme.accent;
         GradientDrawable d=new GradientDrawable();d.setColor(resolved);d.setCornerRadius(20);
+        if(color==0xFF176B5E)resolved=MirsalTheme.accentDark;
         d.setStroke(1,MirsalTheme.stroke);return d;
     }
     private TextView label(String value,int size,int color) {
         TextView t=new TextView(this);t.setText(value);t.setTextSize(size);
-        t.setTextColor(color==Color.WHITE?MirsalTheme.text:(color==0xFF9DB5C1?MirsalTheme.muted:color));
+        t.setTextColor(color==Color.WHITE?MirsalTheme.text:((color==0xFF9DB5C1||color==0xFFB9D1DC)?MirsalTheme.muted:color));
         return t;
     }
     private void styleButton(Button b,boolean primary) {
@@ -62,9 +63,10 @@ public class MainActivity extends Activity {
         b.setBackground(bg(primary?0xFF159B82:0xFF1D4052));
         if(android.os.Build.VERSION.SDK_INT>=21)b.setElevation(2);
     }
+    private Button makeButton() {Button b=new Button(this);styleButton(b,false);return b;}
     private void authScreen() {
         root=new LinearLayout(this);root.setOrientation(1);root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(24,30,24,24);root.setBackgroundColor(MirsalTheme.background);setContentView(root);
+        root.setPadding(24,30,24,24);root.setBackgroundColor(MirsalTheme.background);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);setContentView(root);
         TextView logo=label("مِرسال",34,Color.WHITE);logo.setTypeface(null,Typeface.BOLD);logo.setGravity(Gravity.CENTER);
         root.addView(logo,new LinearLayout.LayoutParams(-1,82));
         TextView subtitle=label("مساحتك الآمنة للتواصل",14,MirsalTheme.muted);subtitle.setGravity(Gravity.CENTER);
@@ -169,7 +171,7 @@ public class MainActivity extends Activity {
     }
     private void home(String mail) {
         root=new LinearLayout(this);root.setOrientation(1);root.setPadding(18,20,18,14);
-        root.setBackgroundColor(MirsalTheme.background);setContentView(root);
+        root.setBackgroundColor(MirsalTheme.background);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);setContentView(root);
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         TextView logo=label("مِرسال",28,Color.WHITE);logo.setTypeface(null,Typeface.BOLD);
         header.addView(logo,new LinearLayout.LayoutParams(0,52,1));
@@ -179,7 +181,7 @@ public class MainActivity extends Activity {
         LinearLayout tabs=new LinearLayout(this);tabs.setPadding(0,14,0,14);
         addTab(tabs,"المحادثات",()->loadConversations());addTab(tabs,"جهات الاتصال",()->showSearch());
         addTab(tabs,"الإشعارات",()->showNotifications());addTab(tabs,"الحالات",()->showStatuses());root.addView(tabs);
-        list=new LinearLayout(this);list.setOrientation(1);
+        list=new LinearLayout(this);list.setOrientation(1);list.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         ScrollView scroll=new ScrollView(this);scroll.addView(list);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         Button logout=new Button(this);logout.setText("تسجيل الخروج");styleButton(logout,false);
