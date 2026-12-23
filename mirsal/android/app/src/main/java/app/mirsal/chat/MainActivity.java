@@ -102,43 +102,120 @@ public class MainActivity extends Activity {
     }
     private Button makeButton() {Button b=new Button(this);styleButton(b,false);return b;}
     private void authScreen() {
-        root=new LinearLayout(this);root.setOrientation(1);root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(22,12,22,12);root.setBackgroundColor(MirsalTheme.background);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);setContentView(root);
-        TextView logo=label("مِرسال",34,Color.WHITE);logo.setTypeface(null,Typeface.BOLD);logo.setGravity(Gravity.CENTER);
-        root.addView(logo,new LinearLayout.LayoutParams(-1,82));
-        TextView subtitle=label("مساحتك الآمنة للتواصل",14,MirsalTheme.muted);subtitle.setGravity(Gravity.CENTER);
-        root.addView(subtitle,new LinearLayout.LayoutParams(-1,34));
-        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setGravity(Gravity.CENTER_VERTICAL);panel.setPadding(4,18,4,18);
-        panel.setBackgroundColor(Color.TRANSPARENT);
-        LinearLayout.LayoutParams panelLp=new LinearLayout.LayoutParams(-1,0,1f);panelLp.topMargin=8;root.addView(panel,panelLp);
-        TextView heading=label(verificationPending?"تأكيد البريد الإلكتروني":(signup?"إنشاء حساب جديد":"مرحباً بعودتك"),22,MirsalTheme.text);heading.setTypeface(null,Typeface.BOLD);heading.setGravity(Gravity.RIGHT);panel.addView(heading);
-        TextView hint=label(verificationPending?"أدخل رمز التحقق المرسل إلى بريدك الإلكتروني":(signup?"أدخل بياناتك لإنشاء حساب مِرسال":"سجّل الدخول للمتابعة إلى محادثاتك"),13,MirsalTheme.muted);hint.setGravity(Gravity.RIGHT);
-        LinearLayout.LayoutParams hintLp=new LinearLayout.LayoutParams(-1,-2);hintLp.bottomMargin=14;panel.addView(hint,hintLp);
-        LinearLayout outer=root;root=panel;
+        // Full-page authentication layout: the form scrolls independently when the keyboard is visible.
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                | android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+
+        LinearLayout outer=new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setGravity(Gravity.CENTER_HORIZONTAL);
+        outer.setPadding(22,16,22,10);
+        outer.setBackgroundColor(MirsalTheme.background);
+        outer.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        outer.setFocusableInTouchMode(true);
+        setContentView(outer);
+
+        LinearLayout brand=new LinearLayout(this);
+        brand.setOrientation(LinearLayout.VERTICAL);
+        brand.setGravity(Gravity.CENTER);
+        TextView logo=label("مِرسال",36,Color.WHITE);
+        logo.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        logo.setGravity(Gravity.CENTER);
+        brand.addView(logo,new LinearLayout.LayoutParams(-1,64));
+        TextView subtitle=label("مساحتك الآمنة للتواصل",14,MirsalTheme.muted);
+        subtitle.setGravity(Gravity.CENTER);
+        brand.addView(subtitle,new LinearLayout.LayoutParams(-1,30));
+        outer.addView(brand,new LinearLayout.LayoutParams(-1,-2));
+
+        ScrollView formScroll=new ScrollView(this);
+        formScroll.setFillViewport(true);
+        formScroll.setClipToPadding(false);
+        formScroll.setVerticalScrollBarEnabled(false);
+        LinearLayout.LayoutParams scrollLp=new LinearLayout.LayoutParams(-1,0,1f);
+        scrollLp.topMargin=12;
+        outer.addView(formScroll,scrollLp);
+
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER_VERTICAL);
+        panel.setPadding(2,18,2,18);
+        panel.setMinimumHeight((int)(getResources().getDisplayMetrics().heightPixels
+                / getResources().getDisplayMetrics().density * 0.55f));
+        panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        formScroll.addView(panel,new ScrollView.LayoutParams(-1,-2));
+
+        TextView heading=label(verificationPending?"تأكيد البريد الإلكتروني":(signup?"إنشاء حساب جديد":"مرحباً بعودتك"),24,MirsalTheme.text);
+        heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        heading.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams headingLp=new LinearLayout.LayoutParams(-1,-2);
+        headingLp.bottomMargin=6;
+        panel.addView(heading,headingLp);
+
+        TextView hint=label(verificationPending?"أدخل رمز التحقق المرسل إلى بريدك الإلكتروني":(signup?"أدخل بياناتك لإنشاء حساب مِرسال":"سجّل الدخول للمتابعة إلى محادثاتك"),14,MirsalTheme.muted);
+        hint.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams hintLp=new LinearLayout.LayoutParams(-1,-2);
+        hintLp.bottomMargin=20;
+        panel.addView(hint,hintLp);
+
+        root=panel;
         email=input("البريد الإلكتروني",33);
+        email.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
         if(verificationPending){
-            otpInput=input("رمز التحقق",2);otpInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-            submit=makeButton();submit.setText("تأكيد البريد والمتابعة");styleButton(submit,true);
+            otpInput=input("رمز التحقق",2);
+            otpInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            otpInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         }else{
             password=input("كلمة المرور",129);
-            if(signup){displayNameInput=input("الاسم المعروض",1);handleInput=input("اسم المستخدم (بدون @)",1);}
-            submit=makeButton();submit.setText(signup?"إنشاء الحساب":"تسجيل الدخول");styleButton(submit,true);
+            password.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+            if(signup){
+                displayNameInput=input("الاسم المعروض",1);
+                handleInput=input("اسم المستخدم (بدون @)",1);
+            }
         }
-        LinearLayout.LayoutParams submitLp=new LinearLayout.LayoutParams(-1,54);submitLp.topMargin=8;panel.addView(submit,submitLp);root=outer;
-        toggle=makeButton();toggle.setBackgroundColor(Color.TRANSPARENT);toggle.setTextColor(MirsalTheme.accentLight);
+
+        submit=makeButton();
+        submit.setText(verificationPending?"تأكيد البريد والمتابعة":(signup?"إنشاء الحساب":"تسجيل الدخول"));
+        styleButton(submit,true);
+        LinearLayout.LayoutParams submitLp=new LinearLayout.LayoutParams(-1,56);
+        submitLp.topMargin=4;
+        submitLp.bottomMargin=8;
+        panel.addView(submit,submitLp);
+
+        progress=new ProgressBar(this);
+        progress.setVisibility(View.GONE);
+        LinearLayout.LayoutParams progressLp=new LinearLayout.LayoutParams(-2,-2);
+        progressLp.gravity=Gravity.CENTER_HORIZONTAL;
+        panel.addView(progress,progressLp);
+        root=outer;
+
+        toggle=makeButton();
+        toggle.setBackgroundColor(Color.TRANSPARENT);
+        toggle.setTextColor(MirsalTheme.accentLight);
         toggle.setText(verificationPending?"العودة لتسجيل الدخول":(signup?"لدي حساب بالفعل":"ليس لديك حساب؟ أنشئ حساباً"));
-        root.addView(toggle,new LinearLayout.LayoutParams(-1,48));
-        resetPasswordButton=makeButton();resetPasswordButton.setText("نسيت كلمة المرور؟");resetPasswordButton.setBackgroundColor(Color.TRANSPARENT);resetPasswordButton.setTextColor(MirsalTheme.muted);
-        if(!signup&&!verificationPending)root.addView(resetPasswordButton,new LinearLayout.LayoutParams(-1,42));
-        progress=new ProgressBar(this);progress.setVisibility(View.GONE);root.addView(progress);
+        outer.addView(toggle,new LinearLayout.LayoutParams(-1,48));
+
+        resetPasswordButton=makeButton();
+        resetPasswordButton.setText("نسيت كلمة المرور؟");
+        resetPasswordButton.setBackgroundColor(Color.TRANSPARENT);
+        resetPasswordButton.setTextColor(MirsalTheme.muted);
+        if(!signup&&!verificationPending) outer.addView(resetPasswordButton,new LinearLayout.LayoutParams(-1,42));
+
         submit.setOnClickListener(v->{if(verificationPending)verifyEmailCode();else authenticate();});
         toggle.setOnClickListener(v->{verificationPending=false;signup=!signup;authScreen();});
         resetPasswordButton.setOnClickListener(v->{
-            String mail=email.getText().toString().trim().toLowerCase();if(!mail.contains("@")){toast("أدخل بريدك الإلكتروني أولاً");return;}
-            new AlertDialog.Builder(this).setTitle("استعادة كلمة المرور").setMessage("تنبيه: تغيير كلمة المرور قد يمنع فتح نسخة مفتاح التشفير الحالية. إعادة تغليف المفتاح بعد الاستعادة لم تُفعّل بعد.").setNegativeButton("إلغاء",null).setPositiveButton("متابعة",(dialog,which)->{
-                resetPasswordButton.setEnabled(false);api.resetPassword(mail,new SupabaseClient.Callback(){@Override public void success(JSONObject r){runOnUiThread(()->{resetPasswordButton.setEnabled(true);toast("إذا كان البريد مسجلاً فستصلك رسالة استعادة كلمة المرور");});}@Override public void failure(String e){runOnUiThread(()->{resetPasswordButton.setEnabled(true);toast("تعذر إرسال رسالة الاستعادة: "+e);});}});
-            }).show();
+            String mail=email.getText().toString().trim().toLowerCase();
+            if(!mail.contains("@")){toast("أدخل بريدك الإلكتروني أولاً");return;}
+            new AlertDialog.Builder(this).setTitle("استعادة كلمة المرور")
+                    .setMessage("تنبيه: تغيير كلمة المرور قد يمنع فتح نسخة مفتاح التشفير الحالية. إعادة تغليف المفتاح بعد الاستعادة لم تُفعّل بعد.")
+                    .setNegativeButton("إلغاء",null).setPositiveButton("متابعة",(dialog,which)->{
+                        resetPasswordButton.setEnabled(false);
+                        api.resetPassword(mail,new SupabaseClient.Callback(){
+                            @Override public void success(JSONObject r){runOnUiThread(()->{resetPasswordButton.setEnabled(true);toast("إذا كان البريد مسجلاً فستصلك رسالة استعادة كلمة المرور");});}
+                            @Override public void failure(String e){runOnUiThread(()->{resetPasswordButton.setEnabled(true);toast("تعذر إرسال رسالة الاستعادة: "+e);});}
+                        });
+                    }).show();
         });
+        outer.requestFocus();
     }
     private EditText input(String hint,int type) {
         EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setTextSize(16);
