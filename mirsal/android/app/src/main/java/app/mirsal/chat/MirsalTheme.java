@@ -8,11 +8,12 @@ final class MirsalTheme {
     static int text=0xFFF7F5FF,muted=0xFFAAA6BE,stroke=0xFF38334E;
     private static String current="neon";
     static String buttonStyle="glass";
-    static int fontScale=0;
+    static String mode="auto";
+    static int fontScale=1;
     private MirsalTheme(){}
     static void load(Context c){
         android.content.SharedPreferences p=c.getSharedPreferences("mirsal_ui",Context.MODE_PRIVATE);
-        apply(p.getString("theme","neon"));buttonStyle=p.getString("button_style","glass");fontScale=p.getInt("font_scale",0);
+        buttonStyle=p.getString("button_style","glass");mode=p.getString("theme_mode","auto");fontScale=p.getInt("font_scale",1);apply(p.getString("theme","neon"));
     }
     static String currentName(){return current;}
     static String[] names(){return new String[]{"neon","sky","nature","night","pink","gold","pearl"};}
@@ -30,6 +31,11 @@ final class MirsalTheme {
     }
     static void select(Context c,String n){c.getSharedPreferences("mirsal_ui",Context.MODE_PRIVATE).edit().putString("theme",n).apply();apply(n);}
     static void selectButtonStyle(Context c,String s){buttonStyle=s;c.getSharedPreferences("mirsal_ui",Context.MODE_PRIVATE).edit().putString("button_style",s).apply();}
+    static void selectMode(Context c,String s){mode=s;c.getSharedPreferences("mirsal_ui",Context.MODE_PRIVATE).edit().putString("theme_mode",s).apply();apply(current);}
+    static void selectWallpaper(Context c,String s){c.getSharedPreferences("mirsal_ui",Context.MODE_PRIVATE).edit().putString("wallpaper",s).apply();}
+    static String wallpaper(Context c){return c.getSharedPreferences("mirsal_ui",Context.MODE_PRIVATE).getString("wallpaper","default");}
+    static boolean soundEnabled(Context c){return c.getSharedPreferences("mirsal_ui",Context.MODE_PRIVATE).getBoolean("sound",true);}
+    static void setSoundEnabled(Context c,boolean v){c.getSharedPreferences("mirsal_ui",Context.MODE_PRIVATE).edit().putBoolean("sound",v).apply();}
     static void selectFontScale(Context c,int s){fontScale=s;c.getSharedPreferences("mirsal_ui",Context.MODE_PRIVATE).edit().putInt("font_scale",s).apply();}
     private static void apply(String n){
         current=n;
@@ -40,5 +46,9 @@ final class MirsalTheme {
         else if("gold".equals(n)){background=0xFF14100A;surface=0xFF1E170D;surfaceAlt=0xFF2B2113;accent=0xFFE1A20E;accentDark=0xFFBB860C;accentLight=0xFFF7D482;text=0xFFFFF9E8;muted=0xFFC5B99A;stroke=0xFF55452B;}
         else if("pearl".equals(n)){background=0xFFF0FDFA;surface=0xFFFFFFFF;surfaceAlt=0xFFCCFBF1;accent=0xFF0F766E;accentDark=0xFF115E59;accentLight=0xFF0F766E;text=0xFF134E4A;muted=0xFF557A76;stroke=0xFFD3E8E4;}
         else{background=0xFF0F0B1F;surface=0xFF161030;surfaceAlt=0xFF1E1742;accent=0xFF5D14DB;accentDark=0xFF4D11B6;accentLight=0xFFC4B5FD;text=0xFFF7F5FF;muted=0xFFAAA6BE;stroke=0xFF38334E;}
+        if("light".equals(mode)||("auto".equals(mode)&&"pearl".equals(n))){
+            background=0xFFF4F6FB;surface=0xFFFFFFFF;surfaceAlt=0xFFE8ECF5;
+            text=0xFF182033;muted=0xFF657187;stroke=0xFFDDE3ED;
+        }
     }
 }
